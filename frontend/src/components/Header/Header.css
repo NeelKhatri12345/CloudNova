@@ -1,0 +1,9 @@
+/* Clean Header resets */
+.header {
+  width: 100%;
+}
+.header-content {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}

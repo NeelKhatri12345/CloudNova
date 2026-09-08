@@ -1,0 +1,39 @@
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+  container_name: cloudnova-backend
+  environment:
+    DATABASE_URL: postgresql://${POSTGRES_USER:-cloudnova}:${POSTGRES_PASSWORD:-cloudnova_dev_password}@postgres:5432/${POSTGRES_DB:-cloudnova}
+    REDIS_URL: redis://redis:6379/0
+    SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-ap-south-1}
+    AWS_SHARED_CREDENTIALS_FILE: /app/.aws/credentials
+    AWS_CONFIG_FILE: /app/.aws/config
+
+    # Temporary live execution controls
+    ALLOW_APPROVAL_RETEST: ${ALLOW_APPROVAL_RETEST:-false}
+    ENABLE_AWS_MUTATIONS: ${ENABLE_AWS_MUTATIONS:-false}
+
+  ports:
+    - "${BACKEND_PORT:-8000}:8000"
+  volumes:
+    - ./backend:/app
+    - backend_cache:/root/.cache
+    - C:\Users\neelk\.aws:/app/.aws:ro
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+  networks:
+    - cloudnova-network
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 40s

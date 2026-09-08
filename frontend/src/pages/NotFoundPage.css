@@ -1,0 +1,32 @@
+.not-found-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+}
+
+.not-found-page h1 {
+  font-size: 6rem;
+  margin: 0;
+  color: #646cff;
+}
+
+.not-found-page p {
+  font-size: 1.5rem;
+  color: #888;
+  margin: 1rem 0 2rem;
+}
+
+.home-link {
+  padding: 0.8rem 2rem;
+  background-color: #646cff;
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  transition: background-color 0.25s;
+}
+
+.home-link:hover {
+  background-color: #535bf2;
+}
