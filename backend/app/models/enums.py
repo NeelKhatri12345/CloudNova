@@ -31,6 +31,26 @@ class ApprovalStatus(str, enum.Enum):
     FAILED = "failed"
 
 
+class SavingsMeasurementStatus(str, enum.Enum):
+    """Lifecycle status for realized savings measurement."""
+
+    AWAITING_DATA = "awaiting_data"
+    MEASURING = "measuring"
+    MEASURED = "measured"
+    INSUFFICIENT_DATA = "insufficient_data"
+    FAILED = "failed"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class SavingsMeasurementBasis(str, enum.Enum):
+    """Granularity at which savings were measured."""
+
+    SERVICE_REGION_ALLOCATED = "service_region_allocated"
+    SERVICE_REGION_LEVEL = "service_region_level"
+    INSUFFICIENT_DATA = "insufficient_data"
+    NOT_APPLICABLE = "not_applicable"
+
+
 class AuditAction(str, enum.Enum):
     """Actions recorded in the audit log."""
 

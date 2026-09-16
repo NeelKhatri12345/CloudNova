@@ -16,13 +16,16 @@ if TYPE_CHECKING:
     from app.models.approval_request import ApprovalRequest
 
 
+CLOUDNOVA_LIFECYCLE_RULE_ID = "cloudnova-auto-transition"
+
+
 class S3LifecycleExecutor(OptimizationExecutor):
     rule_id = "s3_lifecycle_opportunity"
 
     _DEFAULT_POLICY_TEMPLATE = {
         "Rules": [
             {
-                "ID": "cloudnova-auto-transition",
+                "ID": CLOUDNOVA_LIFECYCLE_RULE_ID,
                 "Status": "Enabled",
                 "Filter": {"Prefix": ""},
                 "Transitions": [

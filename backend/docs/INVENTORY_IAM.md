@@ -144,6 +144,7 @@ Attach a policy like the following to the **customer account role** referenced b
       "Action": [
         "lambda:ListTags",
         "s3:GetBucketTagging",
+        "s3:GetLifecycleConfiguration",
         "rds:ListTagsForResource",
         "ec2:DescribeTags",
         "elasticache:ListTagsForResource",
@@ -201,6 +202,7 @@ Attach a policy like the following to the **customer account role** referenced b
 | `cloudwatch:GetMetricStatistics` | EC2 / RDS / Aurora / Lambda / EBS CloudWatch metrics (`CloudWatchIntegration`) | **Required** (instance, database, function & volume metrics) |
 | `lambda:ListTags` | LambdaCollector | Optional (tags) |
 | `s3:GetBucketTagging` | S3Collector | Optional (tags) |
+| `s3:GetLifecycleConfiguration` | S3Collector | Optional (lifecycle metadata; without it buckets still sync with `lifecycle_metadata_status: unavailable`) |
 | `rds:ListTagsForResource` | RDS collectors | Optional (tags) |
 | `elasticache:ListTagsForResource` | ElastiCacheClusterCollector | Optional (tags) |
 | `dynamodb:ListTagsOfResource` | DynamoDBCollector | Optional (tags) |
@@ -249,6 +251,44 @@ Metrics use the **regional** CloudWatch endpoint in the same region as the resou
 | EBS volume (`ebs:volume`) | `AWS/EBS` | `VolumeId` |
 
 Metrics with no datapoints in the requested window are returned as empty — CloudNova does **not** zero-fill missing metrics.
+
+## Savings measurement (read-only)
+
+Realized savings measurement compares **synced** `cost_records` baseline vs observation
+windows after a verified execution. It reuses existing Cost Explorer data — no new AWS
+permissions are required beyond cost sync (`ce:GetCostAndUsage`).
+
+Important limitations:
+
+- CE data is **service × region** granularity only — not per-resource billing.
+- Allocated resource costs use equal-split `service_region_allocated` attribution.
+- AWS billing data typically lags 24–48 hours; missing recent data is **not** treated as $0.
+- S3 lifecycle optimizations are `not_applicable` for near-term realized savings.
+
+Configurable settings (see `app/core/config.py`):
+
+- `SAVINGS_BASELINE_DAYS` — pre-execution baseline window
+- `SAVINGS_OBSERVATION_DAYS` — post-execution observation window
+- `SAVINGS_MIN_OBSERVATION_DAYS` — minimum distinct days with CE data required
+- `SAVINGS_CE_DELAY_DAYS` — buffer after execution before observation starts
+
+## Execution verification (read-only)
+
+Post-execution verification confirms that approved mutations reached their intended
+final AWS state. These read APIs are used **after** mutation; they do not modify
+resources.
+
+| IAM action | Used by | Required / Optional |
+|------------|---------|---------------------|
+| `ec2:DescribeInstances` | EC2 idle verification | **Required** (also used by inventory) |
+| `ec2:DescribeVolumes` | EBS gp2→gp3 verification | **Required** (also used by inventory) |
+| `ec2:DescribeVolumesModifications` | EBS gp2→gp3 verification | **Required** for live gp2→gp3 executions |
+| `ec2:DescribeSnapshots` | EBS unattached verification | **Required** for live unattached-volume executions |
+| `s3:GetLifecycleConfiguration` | S3 lifecycle verification | Optional (same as inventory; without it verification reports access failure) |
+
+Add these to the customer role policy when live execution (`ENABLE_AWS_MUTATIONS=true`)
+is enabled. Verification failures transition the approval request to `failed` even when
+the mutation API call succeeded.
 
 ## Troubleshooting
 

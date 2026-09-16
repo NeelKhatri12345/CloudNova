@@ -159,6 +159,32 @@ class BaseConfig(BaseSettings):
         description="Number of trailing days of cost data to fetch on each sync",
     )
 
+    # Savings measurement
+    SAVINGS_BASELINE_DAYS: int = Field(
+        default=7,
+        ge=1,
+        le=90,
+        description="Inclusive days before execution used for baseline cost window",
+    )
+    SAVINGS_OBSERVATION_DAYS: int = Field(
+        default=14,
+        ge=1,
+        le=90,
+        description="Inclusive days after CE delay used for post-execution observation",
+    )
+    SAVINGS_MIN_OBSERVATION_DAYS: int = Field(
+        default=5,
+        ge=1,
+        le=90,
+        description="Minimum distinct days with CE cost data required in observation window",
+    )
+    SAVINGS_CE_DELAY_DAYS: int = Field(
+        default=2,
+        ge=0,
+        le=14,
+        description="Days after execution before observation window starts (CE reporting lag)",
+    )
+
     # External Services
     EMAIL_BACKEND: str = Field(default="console", description="Email backend type")
     EMAIL_HOST: Optional[str] = Field(default=None, description="SMTP host")

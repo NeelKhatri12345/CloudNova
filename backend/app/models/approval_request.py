@@ -14,6 +14,7 @@ from app.models.enums import ApprovalStatus
 
 if TYPE_CHECKING:
     from app.models.aws_account import AWSAccount
+    from app.models.savings_measurement import SavingsMeasurement
     from app.models.user import User
 
 
@@ -54,3 +55,8 @@ class ApprovalRequest(BaseModel):
     aws_account: Mapped["AWSAccount"] = relationship("AWSAccount", back_populates="approval_requests")
     requester: Mapped[Optional["User"]] = relationship("User", foreign_keys=[requester_id])
     approver: Mapped[Optional["User"]] = relationship("User", foreign_keys=[approver_id])
+    savings_measurement: Mapped[Optional["SavingsMeasurement"]] = relationship(
+        "SavingsMeasurement",
+        back_populates="approval_request",
+        uselist=False,
+    )

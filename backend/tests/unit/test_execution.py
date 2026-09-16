@@ -678,6 +678,23 @@ class TestExecutionValidation:
 
 @pytest.mark.usefixtures("mock_validation")
 class TestLiveExecutionMutations:
+    @pytest.fixture(autouse=True)
+    def mock_post_execution_verification(self):
+        """Live mutation tests assert executor behavior, not AWS polling."""
+        from app.services.execution.verification import VerificationResult, VerificationStatus
+
+        with patch(
+            "app.services.execution.verification.ExecutionVerificationService",
+        ) as mock_cls:
+            mock_cls.return_value.verify = AsyncMock(
+                return_value=VerificationResult(
+                    verified=True,
+                    status=VerificationStatus.VERIFIED,
+                    message="Verified (mocked)",
+                )
+            )
+            yield mock_cls
+
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)

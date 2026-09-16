@@ -53,6 +53,7 @@ class S3Collector(BaseCollector):
             try:
                 bucket_region = self._get_bucket_region(client, bucket_name) or region
                 tags = self._get_bucket_tags(client, bucket_name)
+                lifecycle_extra = self._get_bucket_lifecycle_extra(client, bucket_name)
                 arn = f"arn:aws:s3:::{bucket_name}"
                 resources.append(
                     InventoryResource(
@@ -64,7 +65,7 @@ class S3Collector(BaseCollector):
                         arn=arn,
                         tags=tags,
                         created_at=bucket.get("CreationDate"),
-                        extra={},
+                        extra=lifecycle_extra,
                     )
                 )
             except Exception as exc:
@@ -88,3 +89,50 @@ class S3Collector(BaseCollector):
             return {t["Key"]: t["Value"] for t in resp.get("TagSet", [])}
         except Exception:
             return {}
+
+    @staticmethod
+    def _get_bucket_lifecycle_extra(client, bucket_name: str) -> dict:
+        """Return lifecycle metadata for inventory ``extra`` / ``resource_metadata``."""
+        try:
+            resp = client.get_bucket_lifecycle_configuration(Bucket=bucket_name)
+            rules = resp.get("Rules") or []
+            rule_count = len(rules)
+            if rule_count == 0:
+                return {
+                    "has_lifecycle_rules": False,
+                    "lifecycle_rule_count": 0,
+                    "lifecycle_status": "none",
+                }
+            return {
+                "has_lifecycle_rules": True,
+                "lifecycle_rule_count": rule_count,
+                "lifecycle_status": "configured",
+            }
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code", "")
+            if code == "NoSuchLifecycleConfiguration":
+                return {
+                    "has_lifecycle_rules": False,
+                    "lifecycle_rule_count": 0,
+                    "lifecycle_status": "none",
+                }
+            logger.warning(
+                "Could not fetch lifecycle configuration for bucket %s: %s",
+                bucket_name,
+                code or exc,
+            )
+            return {"lifecycle_metadata_status": "unavailable"}
+        except BotoCoreError as exc:
+            logger.warning(
+                "Could not fetch lifecycle configuration for bucket %s: %s",
+                bucket_name,
+                exc,
+            )
+            return {"lifecycle_metadata_status": "unavailable"}
+        except Exception as exc:
+            logger.warning(
+                "Could not fetch lifecycle configuration for bucket %s: %s",
+                bucket_name,
+                exc,
+            )
+            return {"lifecycle_metadata_status": "unavailable"}

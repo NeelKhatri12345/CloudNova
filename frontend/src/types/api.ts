@@ -406,5 +406,52 @@ export interface AuditLogListResponse {
   total: number
 }
 
+export type SavingsMeasurementStatus =
+  | 'awaiting_data'
+  | 'measuring'
+  | 'measured'
+  | 'insufficient_data'
+  | 'failed'
+  | 'not_applicable'
+
+export type SavingsMeasurementBasis =
+  | 'service_region_allocated'
+  | 'service_region_level'
+  | 'insufficient_data'
+  | 'not_applicable'
+
+export interface SavingsMeasurementResponse {
+  id: number
+  created_at: string
+  updated_at: string
+  approval_request_id: number
+  aws_account_id: number
+  rule_id: string
+  resource_id: string
+  resource_type: string
+  service: string
+  region: string
+  execution_at: string | null
+  estimated_savings: number | null
+  currency: string
+  baseline_start_date: string | null
+  baseline_end_date: string | null
+  observation_start_date: string | null
+  observation_end_date: string | null
+  baseline_cost: number | null
+  observation_cost: number | null
+  realized_savings: number | null
+  realized_savings_monthly: number | null
+  measurement_basis: SavingsMeasurementBasis
+  measurement_status: SavingsMeasurementStatus
+  details: Record<string, unknown>
+  measured_at: string | null
+}
+
+export interface SavingsMeasurementListResponse {
+  measurements: SavingsMeasurementResponse[]
+  total: number
+}
+
 
 

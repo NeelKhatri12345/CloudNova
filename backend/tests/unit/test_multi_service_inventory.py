@@ -311,6 +311,9 @@ class TestS3Collector:
         mock_client.get_bucket_tagging.return_value = {
             "TagSet": [{"Key": "env", "Value": "prod"}]
         }
+        mock_client.get_bucket_lifecycle_configuration.return_value = {
+            "Rules": [{"ID": "expire", "Status": "Enabled"}]
+        }
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
 
@@ -321,6 +324,9 @@ class TestS3Collector:
         assert r.region == "us-west-2"
         assert r.status == "available"
         assert r.tags == {"env": "prod"}
+        assert r.extra["has_lifecycle_rules"] is True
+        assert r.extra["lifecycle_rule_count"] == 1
+        assert r.extra["lifecycle_status"] == "configured"
 
 
 class TestElastiCacheCollector:

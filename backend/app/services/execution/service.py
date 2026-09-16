@@ -192,7 +192,7 @@ class ExecutionService:
         # Idempotency short-circuit: if target state was already reached, do not run executor
         if validation_res.details.get("already_completed") is True:
             logger.info("ExecutionService: action already effectively completed for request %s", request.id)
-            return ExecutionResult(
+            result = ExecutionResult(
                 success=True,
                 dry_run=self.dry_run,
                 action="idempotent_no_op",
@@ -203,6 +203,13 @@ class ExecutionService:
                 message=f"Action is already effectively completed: {validation_res.reason or 'resource is in target state'}.",
                 details=validation_res.details,
             )
+            from app.services.execution.verification import ExecutionVerificationService
+
+            ver_result = await ExecutionVerificationService().verify(
+                self.session, request, result,
+            )
+            result.details["verification"] = ver_result.to_dict()
+            return result
 
         executor = self.get_executor(request.rule_id)
 
@@ -242,9 +249,29 @@ class ExecutionService:
                 "ExecutionService: rule '%s' completed (success=%s, dry_run=%s)",
                 request.rule_id, result.success, result.dry_run,
             )
-            
+
+            if result.success:
+                from app.services.execution.verification import ExecutionVerificationService
+
+                verification_svc = ExecutionVerificationService()
+                ver_result = await verification_svc.verify(
+                    self.session, request, result,
+                )
+                result.details["verification"] = ver_result.to_dict()
+                if not ver_result.verified:
+                    logger.warning(
+                        "ExecutionService: verification failed for request %s (status=%s)",
+                        request.id, ver_result.status.value,
+                    )
+                    result.success = False
+                    result.error = ver_result.error or ver_result.message
+                    result.message = (
+                        f"Mutation accepted but post-execution verification failed "
+                        f"({ver_result.status.value}): {ver_result.message}"
+                    )
+
             # If the executor returned a failed result, normalize any AWS error in details/error
-            if not result.success and result.error:
+            if not result.success and result.error and "verification" not in result.details:
                 normalized = normalize_aws_error(RuntimeError(result.error))
                 result.error = normalized["error_message"]
                 result.message = f"AWS execution failed ({normalized['error_code']}): {normalized['error_message']}"

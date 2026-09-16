@@ -7,6 +7,7 @@ import {
   useApproveRequest,
   useRejectRequest,
   useAuditLogs,
+  useSavingsMeasurements,
 } from '@hooks/index'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { apiClient } from '@/services/api'
@@ -15,6 +16,7 @@ import type {
   FindingSeverity,
   ApprovalRequestResponse,
   AuditLogResponse,
+  SavingsMeasurementResponse,
 } from '@/types/api'
 import {
   Card,
@@ -302,13 +304,55 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
 // Approval Review Card (Pending tab)
 // ---------------------------------------------------------------------------
 
+const MEASUREMENT_STATUS_LABELS: Record<string, string> = {
+  awaiting_data: 'Awaiting AWS cost data',
+  measuring: 'Measuring',
+  measured: 'Measured',
+  insufficient_data: 'Insufficient data',
+  failed: 'Measurement failed',
+  not_applicable: 'Not applicable',
+}
+
+function SavingsMeasurementSnippet({
+  measurement,
+}: {
+  measurement?: SavingsMeasurementResponse
+}) {
+  if (!measurement) return null
+  const statusLabel = MEASUREMENT_STATUS_LABELS[measurement.measurement_status] ?? measurement.measurement_status
+  const basisLabel =
+    measurement.measurement_basis === 'service_region_allocated'
+      ? 'Service-region allocated'
+      : measurement.measurement_basis === 'service_region_level'
+        ? 'Service-region pool'
+        : null
+
+  return (
+    <div className="px-3 py-2 rounded-md bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-xs space-y-1">
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[var(--cn-text-muted)]">
+        <span>Measurement: <strong className="text-[var(--cn-text-secondary)]">{statusLabel}</strong></span>
+        {basisLabel && <span>Basis: {basisLabel}</span>}
+      </div>
+      {measurement.measurement_status === 'measured' && measurement.realized_savings_monthly != null ? (
+        <div className={`font-mono ${measurement.realized_savings_monthly >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+          Realized: {measurement.realized_savings_monthly >= 0 ? '+' : ''}{fmtSavings(measurement.realized_savings_monthly, measurement.currency)}
+        </div>
+      ) : (
+        <div className="text-[var(--cn-text-muted)]">Realized savings: not yet measured</div>
+      )}
+    </div>
+  )
+}
+
 function ApprovalReviewCard({
   req,
+  measurement,
   onApprove,
   onReject,
   onViewDetails,
 }: {
   req: ApprovalRequestResponse
+  measurement?: SavingsMeasurementResponse
   onApprove: () => void
   onReject: () => void
   onViewDetails: () => void
@@ -367,6 +411,7 @@ function ApprovalReviewCard({
                 : `Failed: ${(req.execution_result as any).error || 'Unknown error'}`}
             </div>
           )}
+          {req.status === 'executed' && <SavingsMeasurementSnippet measurement={measurement} />}
         </div>
 
         {/* Right: savings + actions */}
@@ -803,6 +848,8 @@ const RecommendationsPage: React.FC = () => {
     refetch: refetchApprovals,
   } = useApprovals(selectedAccountId)
 
+  const { data: savingsData } = useSavingsMeasurements(selectedAccountId)
+
   const {
     data: auditData,
     isLoading: isAuditLoading,
@@ -818,6 +865,14 @@ const RecommendationsPage: React.FC = () => {
   const allFindings = findingsData?.findings ?? []
   const approvalsList = approvalsData?.requests ?? []
   const auditLogs = auditData?.logs ?? []
+
+  const savingsByApprovalId = useMemo(() => {
+    const map: Record<number, SavingsMeasurementResponse> = {}
+    savingsData?.measurements.forEach(m => {
+      map[m.approval_request_id] = m
+    })
+    return map
+  }, [savingsData])
 
   // Build approvals map: key = `rule_id-resource_id` → most-relevant approval
   const approvalsMap = useMemo(() => {
@@ -1192,6 +1247,7 @@ const RecommendationsPage: React.FC = () => {
                   <ApprovalReviewCard
                     key={req.id}
                     req={req}
+                    measurement={savingsByApprovalId[req.id]}
                     onApprove={() => { setApproveError(null); setApprovalModal(req) }}
                     onReject={() => { setRejectError(null); setRejectionReason(''); setRejectModal(req) }}
                     onViewDetails={() => setDetailsModal(req)}
