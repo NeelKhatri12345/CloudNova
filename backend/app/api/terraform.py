@@ -29,6 +29,7 @@ from app.schemas.iac_remediation import (
     IacRemediationRunResponse,
 )
 from app.services.github_terraform_connection_service import GitHubTerraformConnectionService
+from app.services.iac_remediation_merge_service import IacRemediationMergeService
 from app.services.iac_remediation_plan_service import IacRemediationPlanService
 from app.services.iac_remediation_pr_service import IacRemediationPrService
 from app.services.iac_remediation_service import IacRemediationService
@@ -90,6 +91,12 @@ async def _get_iac_remediation_plan_service(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> IacRemediationPlanService:
     return IacRemediationPlanService(session)
+
+
+async def _get_iac_remediation_merge_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> IacRemediationMergeService:
+    return IacRemediationMergeService(session)
 
 
 @router.post(
@@ -317,3 +324,45 @@ async def plan_iac_remediation_run(
     PR_CREATED -> PLAN_RUNNING -> PLAN_PASSED | PLAN_FAILED.
     """
     return await service.run_plan(current_user.id, run_id)
+
+
+@router.post(
+    "/remediation-runs/{run_id}/await-merge",
+    response_model=IacRemediationRunResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Transition a PLAN_PASSED run to AWAITING_MERGE (human gate — no auto-merge)",
+)
+async def await_iac_remediation_merge(
+    current_user: ActiveUserDep,
+    run_id: int,
+    service: Annotated[IacRemediationMergeService, Depends(_get_iac_remediation_merge_service)],
+) -> IacRemediationRunResponse:
+    """
+    Mark a PLAN_PASSED run as awaiting human PR merge.
+
+    CloudNova does NOT merge the PR. A human must review and merge the PR
+    on GitHub before calling check-merge.
+    """
+    return await service.start_awaiting_merge(current_user.id, run_id)
+
+
+@router.post(
+    "/remediation-runs/{run_id}/check-merge",
+    response_model=IacRemediationRunResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Check whether the remediation PR has been merged; advance to APPLYING if so",
+)
+async def check_iac_remediation_merge(
+    current_user: ActiveUserDep,
+    run_id: int,
+    service: Annotated[IacRemediationMergeService, Depends(_get_iac_remediation_merge_service)],
+) -> IacRemediationRunResponse:
+    """
+    Queries GitHub for PR merge state.
+
+    If merged and commit integrity passes → AWAITING_MERGE → APPLYING.
+    If not merged → returns current run (safe to poll).
+    If closed without merge → 409 pr_closed_without_merge.
+    Caller supplies only run_id; repository/PR-number come from trusted DB state.
+    """
+    return await service.check_merge(current_user.id, run_id)

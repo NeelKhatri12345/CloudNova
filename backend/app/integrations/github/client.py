@@ -530,3 +530,50 @@ class GitHubClient:
         if not pr_number:
             raise GitHubError("PR number missing in response.", code="github_pr_creation_failed")
         return int(pr_number), html_url
+
+    async def get_pull_request(
+        self,
+        repository_identifier: str,
+        pull_number: int,
+        installation_id: int,
+    ) -> Dict[str, Any]:
+        """
+        Return safe PR metadata for a known pull request number.
+
+        Returned dict keys (subset): state, merged, merge_commit_sha,
+        head.sha, base.ref, html_url, number.
+        """
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}/pulls/{pull_number}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code == 404:
+            raise GitHubError(
+                "Pull request not found.",
+                code="github_pr_not_found",
+                status_code=404,
+            )
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+        # Return only the safe subset needed for merge detection.
+        head = payload.get("head") or {}
+        base = payload.get("base") or {}
+        return {
+            "number": payload.get("number"),
+            "state": str(payload.get("state") or ""),
+            "merged": bool(payload.get("merged")),
+            "merge_commit_sha": payload.get("merge_commit_sha") or None,
+            "head_sha": str(head.get("sha") or ""),
+            "base_ref": str(base.get("ref") or ""),
+            "html_url": str(payload.get("html_url") or ""),
+        }

@@ -544,6 +544,9 @@ export interface IacRemediationRunResponse {
   plan_summary?: string | null
   plan_started_at?: string | null
   plan_completed_at?: string | null
+  awaiting_merge_at?: string | null
+  merged_commit_sha?: string | null
+  applying_at?: string | null
   error_code?: string | null
   error_message?: string | null
 }

@@ -28,6 +28,8 @@ export {
   useCreateIacRemediationRun,
   useCreateIacRemediationPr,
   usePlanIacRemediationRun,
+  useAwaitIacRemediationMerge,
+  useCheckIacRemediationMerge,
   TERRAFORM_BINDINGS_KEY,
   IAC_REMEDIATION_RUNS_KEY,
 } from './useTerraformBindings'
