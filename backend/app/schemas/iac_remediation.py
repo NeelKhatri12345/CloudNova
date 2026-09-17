@@ -44,8 +44,30 @@ class IacRemediationRunResponse(BaseResponseSchema):
     apply_completed_at: Optional[datetime] = None
     applied_commit_sha: Optional[str] = None
     apply_summary: Optional[str] = None
+    apply_workflow_dispatched_at: Optional[datetime] = None
     error_code: Optional[str] = None
     error_message: Optional[str] = None
+
+
+class IacRemediationApplyResultRequest(BaseModel):
+    success: bool
+    summary: Optional[str] = None
+    applied_commit_sha: Optional[str] = None
+    error_code: Optional[str] = None
+    error_message: Optional[str] = None
+
+
+class IacRemediationApplyExecutionContextResponse(BaseModel):
+    """Trusted apply metadata for GitHub Actions (no secrets)."""
+
+    remediation_run_id: int
+    repository_identifier: str
+    apply_role_arn: str
+    aws_region: str
+    terraform_root_path: str
+    rule_id: str
+    terraform_address: str
+    merged_commit_sha: str
 
 
 class IacRemediationRunListResponse(BaseModel):

@@ -229,6 +229,13 @@ class BaseConfig(BaseSettings):
         default="https://api.github.com",
         description="GitHub REST API base URL.",
     )
+    CLOUDNOVA_PUBLIC_API_URL: Optional[str] = Field(
+        default=None,
+        description=(
+            "Public base URL of this CloudNova API (no trailing slash), used when "
+            "dispatching GitHub Actions remediation apply workflows."
+        ),
+    )
     GITHUB_HTTP_TIMEOUT_SECONDS: int = Field(default=30, ge=5, le=120)
     GITHUB_SOURCE_MAX_TREE_ENTRIES: int = Field(
         default=5000,

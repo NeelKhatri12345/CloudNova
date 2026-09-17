@@ -1,7 +1,23 @@
 """API Routes Package"""
 from fastapi import APIRouter
 
-from app.api import auth, cost, dashboard, health, users, aws_accounts, inventory, metrics, intelligence, optimization, approvals, audit, savings, terraform
+from app.api import (
+    auth,
+    cost,
+    dashboard,
+    health,
+    users,
+    aws_accounts,
+    inventory,
+    metrics,
+    intelligence,
+    optimization,
+    approvals,
+    audit,
+    savings,
+    terraform,
+    terraform_oidc,
+)
 
 api_router = APIRouter()
 
@@ -19,3 +35,4 @@ api_router.include_router(approvals.router)
 api_router.include_router(audit.router)
 api_router.include_router(savings.router)
 api_router.include_router(terraform.router)
+api_router.include_router(terraform_oidc.router)

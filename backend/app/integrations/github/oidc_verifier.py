@@ -52,6 +52,8 @@ class GitHubOidcClaims:
     run_id: str               # GitHub Actions run ID (string)
     runner_environment: Optional[str]  # "github-hosted" | "self-hosted" | None
     sub: str                  # full subject claim
+    event_name: Optional[str] = None  # e.g. workflow_dispatch
+    environment: Optional[str] = None  # job environment name when configured
 
 
 class GitHubOidcVerifier:
@@ -139,6 +141,8 @@ class GitHubOidcVerifier:
         run_id = str(claims.get("run_id", ""))
         sub = claims.get("sub", "")
         runner_environment = claims.get("runner_environment")
+        event_name = claims.get("event_name")
+        environment = claims.get("environment")
 
         for field_name, field_value in [
             ("repository", repository),
@@ -159,6 +163,8 @@ class GitHubOidcVerifier:
             run_id=run_id,
             runner_environment=runner_environment,
             sub=sub,
+            event_name=str(event_name) if event_name else None,
+            environment=str(environment) if environment else None,
         )
 
     # ------------------------------------------------------------------

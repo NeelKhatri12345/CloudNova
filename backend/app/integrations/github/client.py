@@ -577,3 +577,39 @@ class GitHubClient:
             "base_ref": str(base.get("ref") or ""),
             "html_url": str(payload.get("html_url") or ""),
         }
+
+    async def dispatch_workflow(
+        self,
+        repository_identifier: str,
+        workflow_filename: str,
+        *,
+        ref: str,
+        inputs: Dict[str, str],
+        installation_id: int,
+    ) -> None:
+        """
+        Trigger workflow_dispatch for a workflow file in the repository.
+
+        ``ref`` must be a branch or tag name (not a raw commit SHA).
+        """
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        workflow_id = workflow_filename.lstrip("/")
+        try:
+            response = await client.post(
+                f"/repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"ref": ref, "inputs": inputs},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code == 204 or response.status_code == 200:
+            return
+        if response.status_code == 404:
+            raise GitHubError(
+                "Workflow not found in repository.",
+                code="github_workflow_not_found",
+                status_code=404,
+            )
+        raise self._map_http_error(response)

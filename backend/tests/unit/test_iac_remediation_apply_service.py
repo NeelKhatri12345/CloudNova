@@ -98,6 +98,7 @@ def _run_row(**kwargs):
         apply_completed_at=None,
         applied_commit_sha=None,
         apply_summary=None,
+        apply_workflow_dispatched_at=None,
         error_code=None,
         error_message=None,
         created_at=_now(),
@@ -115,7 +116,9 @@ def _good_claims(**kwargs):
         actor=_ACTOR,
         run_id=_GH_RUN_ID,
         runner_environment="github-hosted",
-        sub=f"repo:{_REPO}:ref:refs/heads/main",
+        sub=f"repo:{_REPO}:environment:cloudnova-remediation",
+        event_name="workflow_dispatch",
+        environment="cloudnova-remediation",
     )
     defaults.update(kwargs)
     return GitHubOidcClaims(**defaults)
@@ -156,6 +159,17 @@ def _make_service(*, run=None, verifier=None):
     svc.run_repo.get_by_id = AsyncMock(return_value=run)
     svc.run_repo.get_by_id_locked = AsyncMock(side_effect=_locked)
     svc.run_repo.update = AsyncMock(side_effect=_update)
+    svc.binding_repo = MagicMock()
+    svc.binding_repo.get_by_id = AsyncMock(
+        return_value=MagicMock(
+            id=10,
+            is_enabled=True,
+            aws_account_id=5,
+            apply_role_arn="arn:aws:iam::123:role/apply",
+            terraform_root_path="terraform",
+        )
+    )
+    svc.accounts_repo.get_by_id = AsyncMock(return_value=MagicMock(default_region="us-east-1"))
     svc.audit_service.log = AsyncMock()
     return svc
 
@@ -423,7 +437,6 @@ def test_workflow_no_auto_merge():
 
 def test_workflow_uses_fixed_terraform_commands():
     content = _WORKFLOW_PATH.read_text(encoding="utf-8")
-    # Strip comment lines (lines starting with optional whitespace then #).
     active_lines = [
         line for line in content.splitlines()
         if line.strip() and not line.strip().startswith("#")
@@ -431,8 +444,7 @@ def test_workflow_uses_fixed_terraform_commands():
     active_content = "\n".join(active_lines)
     assert "terraform init" in active_content
     assert "terraform plan" in active_content
-    # terraform apply must NOT appear in any executable (non-comment) line.
-    assert "terraform apply" not in active_content
+    assert "terraform apply -auto-approve -no-color" in active_content
 
 
 # ===========================================================================
@@ -451,7 +463,7 @@ def test_workflow_no_arbitrary_terraform_args():
     assert "-var " not in active_content
     assert "-var-file" not in active_content
     # Plan output goes to /dev/null — no plan file uploaded as artifact.
-    assert "-out=/dev/null" in active_content
+    assert "-out=tfplan" in active_content
 
 
 # ===========================================================================
@@ -477,7 +489,8 @@ def test_workflow_no_state_artifact():
     assert "tfstate" not in content
     assert "terraform.tfstate" not in content
     # Plan file goes to /dev/null.
-    assert "-out=/dev/null" in content
+    assert "tfplan" in content
+    assert "plan_safety_gate" in content
 
 
 # ===========================================================================
@@ -662,3 +675,59 @@ def test_sanitize_summary_none_input():
     from app.services.iac_remediation_apply_service import IacRemediationApplyService
     assert IacRemediationApplyService._sanitize_summary(None) is None
     assert IacRemediationApplyService._sanitize_summary("") is None
+
+
+@pytest.mark.asyncio
+async def test_oidc_environment_sub_required():
+    claims = _good_claims(sub="repo:org/infra:ref:refs/heads/main", environment=None)
+    svc = _make_service(verifier=_make_verifier(claims))
+    with pytest.raises(HTTPException) as exc:
+        await svc.report_apply_result(_RUN_ID, "oidc-token", _good_payload())
+    assert exc.value.detail["error_code"] == "oidc_environment_mismatch"
+
+
+@pytest.mark.asyncio
+async def test_oidc_workflow_dispatch_event_required():
+    claims = _good_claims(event_name="push")
+    svc = _make_service(verifier=_make_verifier(claims))
+    with pytest.raises(HTTPException) as exc:
+        await svc.report_apply_result(_RUN_ID, "oidc-token", _good_payload())
+    assert exc.value.detail["error_code"] == "oidc_event_mismatch"
+
+
+@pytest.mark.asyncio
+async def test_get_apply_execution_context_returns_role():
+    run = _run_row()
+    svc = _make_service(run=run)
+    svc.binding_repo = MagicMock()
+    svc.binding_repo.get_by_id = AsyncMock(
+        return_value=MagicMock(
+            id=10,
+            is_enabled=True,
+            aws_account_id=5,
+            apply_role_arn="arn:aws:iam::123:role/apply",
+            terraform_root_path="terraform",
+        )
+    )
+    ctx = await svc.get_apply_execution_context(_RUN_ID, "oidc-token")
+    assert ctx.apply_role_arn.startswith("arn:aws:iam::")
+
+
+def test_workflow_has_concurrency_group():
+    content = _WORKFLOW_PATH.read_text(encoding="utf-8")
+    assert "concurrency:" in content
+    assert "cancel-in-progress: false" in content
+    assert "remediation_run_id" in content
+
+
+def test_workflow_uses_apply_execution_context_not_vars():
+    content = _WORKFLOW_PATH.read_text(encoding="utf-8")
+    assert "apply-execution-context" in content
+    assert "CLOUDNOVA_APPLY_ROLE_ARN" not in content
+    assert "vars.CLOUDNOVA" not in content
+
+
+def test_workflow_plan_gate_required():
+    content = _WORKFLOW_PATH.read_text(encoding="utf-8")
+    assert "plan_safety_gate.py" in content
+    assert "terraform apply -auto-approve -no-color" in content

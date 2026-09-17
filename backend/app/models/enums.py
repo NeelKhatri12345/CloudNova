@@ -104,6 +104,8 @@ class AuditAction(str, enum.Enum):
     IAC_REMEDIATION_APPLY_STARTED = "iac_remediation_apply_started"
     IAC_REMEDIATION_APPLY_COMPLETED = "iac_remediation_apply_completed"
     IAC_REMEDIATION_APPLY_FAILED = "iac_remediation_apply_failed"
+    IAC_REMEDIATION_APPLY_DISPATCHED = "iac_remediation_apply_dispatched"
+    IAC_REMEDIATION_APPLY_DISPATCH_FAILED = "iac_remediation_apply_dispatch_failed"
 
 
 class IacRemediationRunStatus(str, enum.Enum):

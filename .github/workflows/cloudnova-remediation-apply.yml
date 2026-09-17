@@ -1,46 +1,10 @@
-# CloudNova IaC Remediation Apply Workflow
+# CloudNova IaC Remediation Apply (Phase 3D-2B)
 #
-# PURPOSE
-# -------
-# This workflow is triggered by CloudNova after a remediation PR has been merged.
-# It checks out the exact merged commit, runs `terraform init` and `terraform plan`
-# (Phase 3D-2A: dry-run / verification only — no real apply), then reports the
-# result back to CloudNova via a secure GitHub OIDC-authenticated callback.
-#
-# SECURITY
-# --------
-# - Minimal permissions: id-token:write (OIDC), contents:read.
-# - AWS credentials are obtained via OIDC (no static keys stored in GitHub).
-# - The exact merged commit SHA is checked out — not latest main, not a
-#   caller-supplied ref.
-# - The Terraform root path comes from CloudNova configuration, not workflow inputs.
-# - No arbitrary shell commands or Terraform CLI flags are accepted.
-# - No Terraform state is uploaded as a workflow artifact.
-# - No secrets are printed to logs.
-# - The callback to CloudNova uses a short-lived GitHub OIDC token — no static
-#   API token is stored in the repository.
-#
-# OIDC TRUST
-# ----------
-# The customer AWS account must have an IAM OIDC provider for:
-#   https://token.actions.githubusercontent.com
-# and a role with a trust policy scoped to:
-#   repo:<owner>/<repo>:workflow:.github/workflows/cloudnova-remediation-apply.yml
-#
-# DRY-RUN MODE (Phase 3D-2A)
-# --------------------------
-# The actual `terraform apply` step is DISABLED in this phase.
-# Only `terraform init` and `terraform plan` are executed.
-# The workflow reports the plan result to CloudNova.
-# Phase 3D-2B will enable the real apply after workflow review.
-#
-# INPUTS
-# ------
-# All trusted inputs are supplied by CloudNova via the `workflow_dispatch` event.
-# No sensitive values (credentials, tokens, ARNs) may be passed as inputs.
-# The workflow rejects execution unless all required inputs are present.
+# Dispatched by CloudNova with ref = default_branch (not raw commit SHA).
+# Checks out inputs.merged_commit_sha explicitly.
+# AWS role from CloudNova apply-execution-context (not repository variables).
 
-name: CloudNova Remediation Apply (Dry-Run)
+name: CloudNova Remediation Apply
 
 on:
   workflow_dispatch:
@@ -50,43 +14,45 @@ on:
         required: true
         type: string
       merged_commit_sha:
-        description: "Exact merged commit SHA to check out (from CloudNova)"
+        description: "Exact merged commit SHA (from CloudNova)"
         required: true
         type: string
       terraform_root_path:
-        description: "Terraform root path within the repository (from TerraformBinding)"
+        description: "Terraform root path (from TerraformBinding)"
         required: true
         type: string
       cloudnova_api_url:
-        description: "CloudNova API base URL for result callback"
+        description: "CloudNova API base URL"
         required: true
         type: string
       aws_region:
-        description: "AWS region for Terraform operations"
+        description: "AWS region for Terraform"
         required: true
         type: string
-      # apply_role_arn is intentionally NOT an input — it is stored in CloudNova
-      # TerraformBinding.apply_role_arn and must be retrieved securely.
-      # For Phase 3D-2A this field is unused (no real apply).
+      rule_id:
+        description: "Remediation rule id (ebs_gp2_to_gp3 only)"
+        required: true
+        type: string
+      terraform_address:
+        description: "Terraform address for the target resource"
+        required: true
+        type: string
 
-# Minimal permissions:
-# - id-token: write  → request GitHub OIDC token for AWS role assumption and CloudNova callback
-# - contents: read   → clone the repository at the exact merged commit
 permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: cloudnova-remediation-${{ inputs.remediation_run_id }}
+  cancel-in-progress: false
+
 jobs:
-  terraform-dry-run:
-    name: Terraform Plan (Dry-Run — Phase 3D-2A)
+  terraform-apply:
+    name: Terraform Apply (CloudNova)
     runs-on: ubuntu-latest
-    # Do not run on push/PR events; only workflow_dispatch from CloudNova.
     environment: cloudnova-remediation
 
     steps:
-      # ----------------------------------------------------------------
-      # 1. Validate inputs
-      # ----------------------------------------------------------------
       - name: Validate inputs
         shell: bash
         env:
@@ -94,211 +60,181 @@ jobs:
           COMMIT_SHA: ${{ inputs.merged_commit_sha }}
           TF_ROOT: ${{ inputs.terraform_root_path }}
           API_URL: ${{ inputs.cloudnova_api_url }}
+          RULE_ID: ${{ inputs.rule_id }}
+          TF_ADDRESS: ${{ inputs.terraform_address }}
         run: |
           set -euo pipefail
-
-          if [[ -z "${RUN_ID}" ]]; then
-            echo "::error::remediation_run_id is required"
-            exit 1
-          fi
           if [[ ! "${COMMIT_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::merged_commit_sha must be a 40-character hex SHA"
             exit 1
           fi
-          # Validate terraform_root_path: must not contain '..' or absolute paths.
+          if [[ "${RULE_ID}" != "ebs_gp2_to_gp3" ]]; then
+            echo "::error::only ebs_gp2_to_gp3 is supported"
+            exit 1
+          fi
           if [[ "${TF_ROOT}" == /* ]] || [[ "${TF_ROOT}" == *..* ]]; then
-            echo "::error::terraform_root_path must be a relative path without '..'"
+            echo "::error::invalid terraform_root_path"
             exit 1
           fi
-          if [[ -z "${API_URL}" ]]; then
-            echo "::error::cloudnova_api_url is required"
-            exit 1
-          fi
-          echo "Input validation passed."
           echo "RUN_ID=${RUN_ID}" >> "$GITHUB_ENV"
           echo "COMMIT_SHA=${COMMIT_SHA}" >> "$GITHUB_ENV"
           echo "TF_ROOT=${TF_ROOT}" >> "$GITHUB_ENV"
           echo "API_URL=${API_URL}" >> "$GITHUB_ENV"
+          echo "RULE_ID=${RULE_ID}" >> "$GITHUB_ENV"
+          echo "TF_ADDRESS=${TF_ADDRESS}" >> "$GITHUB_ENV"
 
-      # ----------------------------------------------------------------
-      # 2. Checkout the EXACT merged commit (not latest main)
-      # ----------------------------------------------------------------
       - name: Checkout exact merged commit
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ inputs.merged_commit_sha }}
-          # Do not fetch full history — only the single commit.
           fetch-depth: 1
 
-      # ----------------------------------------------------------------
-      # 3. Verify the checkout matches the expected commit
-      # ----------------------------------------------------------------
       - name: Verify checkout commit
         shell: bash
         run: |
           set -euo pipefail
           ACTUAL_SHA="$(git rev-parse HEAD)"
           if [[ "${ACTUAL_SHA}" != "${COMMIT_SHA}" ]]; then
-            echo "::error::Checkout SHA mismatch: expected ${COMMIT_SHA}, got ${ACTUAL_SHA}"
+            echo "::error::checkout SHA mismatch"
             exit 1
           fi
-          echo "Commit verified: ${ACTUAL_SHA}"
 
-      # ----------------------------------------------------------------
-      # 4. Setup Terraform (pinned version)
-      # ----------------------------------------------------------------
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269ef065  # v3.1.2
-        with:
-          terraform_version: "~1.9"
-          terraform_wrapper: false  # Disable wrapper to avoid output capture issues.
-
-      # ----------------------------------------------------------------
-      # 5. Validate Terraform root path exists in the checked-out tree
-      # ----------------------------------------------------------------
-      - name: Validate Terraform root path
+      - name: Require plan safety gate script
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "${TF_ROOT}" ]] && [[ ! -d "${TF_ROOT}" ]]; then
-            echo "::error::Terraform root path '${TF_ROOT}' not found in repository at commit ${COMMIT_SHA}"
+          if [[ ! -f ".cloudnova/gate/plan_safety_gate.py" ]]; then
+            echo "::error::missing .cloudnova/gate/plan_safety_gate.py"
             exit 1
           fi
-          echo "Terraform root path validated: '${TF_ROOT:-<repo root>}'"
 
-      # ----------------------------------------------------------------
-      # 6. Configure AWS credentials via OIDC
-      #    Phase 3D-2A: AWS role assumption is DISABLED.
-      #    The step is included as a template for Phase 3D-2B.
-      #    Uncomment and supply apply_role_arn when real apply is enabled.
-      # ----------------------------------------------------------------
-      # - name: Configure AWS credentials via OIDC
-      #   uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502  # v4.0.2
-      #   with:
-      #     role-to-assume: ${{ vars.CLOUDNOVA_APPLY_ROLE_ARN }}
-      #     aws-region: ${{ inputs.aws_region }}
-      #     # role-session-name must not include secrets.
-      #     role-session-name: "cloudnova-remediation-${{ inputs.remediation_run_id }}"
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269ef065
+        with:
+          terraform_version: "~1.9"
+          terraform_wrapper: false
 
-      # ----------------------------------------------------------------
-      # 7. Terraform init
-      # ----------------------------------------------------------------
+      - name: Fetch apply execution context from CloudNova
+        id: ctx
+        shell: bash
+        env:
+          CLOUDNOVA_OIDC_AUDIENCE: "cloudnova-terraform-apply"
+        run: |
+          set -euo pipefail
+          OIDC_TOKEN="$(curl --silent --fail \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${CLOUDNOVA_OIDC_AUDIENCE}" \
+            | python3 -c 'import sys,json; print(json.load(sys.stdin)["value"])')"
+          RESP="$(curl --silent --fail \
+            -X POST \
+            -H "Authorization: Bearer ${OIDC_TOKEN}" \
+            -H "Content-Type: application/json" \
+            "${API_URL}/api/v1/terraform/remediation-runs/${RUN_ID}/apply-execution-context")"
+          unset OIDC_TOKEN
+          APPLY_ROLE="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["apply_role_arn"])' <<< "${RESP}")"
+          echo "apply_role_arn=${APPLY_ROLE}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502
+        with:
+          role-to-assume: ${{ steps.ctx.outputs.apply_role_arn }}
+          aws-region: ${{ inputs.aws_region }}
+          role-session-name: "cloudnova-remediation-${{ inputs.remediation_run_id }}"
+
       - name: Terraform init
         id: tf_init
         shell: bash
         working-directory: ${{ inputs.terraform_root_path || '.' }}
         env:
-          # Prevent Terraform from printing credentials to logs.
           TF_INPUT: "false"
           TF_IN_AUTOMATION: "true"
         run: |
           set -euo pipefail
-          terraform init -no-color -input=false 2>&1
-          echo "init_exit_code=0" >> "$GITHUB_OUTPUT"
+          terraform init -no-color -input=false
 
-      # ----------------------------------------------------------------
-      # 8. Terraform plan (dry-run — Phase 3D-2A; apply is DISABLED)
-      # ----------------------------------------------------------------
-      - name: Terraform plan (dry-run)
+      - name: Terraform plan
         id: tf_plan
         shell: bash
         working-directory: ${{ inputs.terraform_root_path || '.' }}
         env:
           TF_INPUT: "false"
           TF_IN_AUTOMATION: "true"
-          # Do NOT add -var flags with secrets here.
         run: |
           set -euo pipefail
-          # -detailed-exitcode: 0=no changes, 1=error, 2=changes present
-          terraform plan -no-color -input=false -detailed-exitcode \
-            -out=/dev/null \
-            2>&1 | tail -20
-          PLAN_EXIT="${PIPESTATUS[0]}"
-          echo "plan_exit_code=${PLAN_EXIT}" >> "$GITHUB_OUTPUT"
-          if [[ "${PLAN_EXIT}" -eq 1 ]]; then
-            echo "::error::terraform plan failed"
-            exit 1
-          fi
-          echo "Terraform plan completed (exit code: ${PLAN_EXIT})"
+          terraform plan -no-color -input=false -out=tfplan
+          echo "plan_ok=true" >> "$GITHUB_OUTPUT"
 
-      # ----------------------------------------------------------------
-      # NOTE: terraform apply is intentionally ABSENT in Phase 3D-2A.
-      # It will be added in Phase 3D-2B after workflow review.
-      # ----------------------------------------------------------------
+      - name: Plan safety gate
+        id: tf_gate
+        shell: bash
+        env:
+          TF_DIR: ${{ inputs.terraform_root_path || '.' }}
+        run: |
+          set -euo pipefail
+          terraform -chdir="${TF_DIR}" show -json tfplan > /tmp/cloudnova-plan.json
+          python3 .cloudnova/gate/plan_safety_gate.py \
+            --plan-json /tmp/cloudnova-plan.json \
+            --rule "${RULE_ID}" \
+            --address "${TF_ADDRESS}"
+          rm -f /tmp/cloudnova-plan.json "${TF_DIR}/tfplan"
+          echo "gate_ok=true" >> "$GITHUB_OUTPUT"
 
-      # ----------------------------------------------------------------
-      # 9. Notify CloudNova: apply started (OIDC-authenticated callback)
-      # ----------------------------------------------------------------
-      - name: Notify CloudNova — apply started
-        if: always()
+      - name: Notify apply started
+        id: apply_started
         shell: bash
         env:
           CLOUDNOVA_OIDC_AUDIENCE: "cloudnova-terraform-apply"
         run: |
           set -euo pipefail
-          # Request a short-lived OIDC token scoped to CloudNova's audience.
           OIDC_TOKEN="$(curl --silent --fail \
             -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${CLOUDNOVA_OIDC_AUDIENCE}" \
             | python3 -c 'import sys,json; print(json.load(sys.stdin)["value"])')"
-
           curl --silent --fail \
             -X POST \
             -H "Authorization: Bearer ${OIDC_TOKEN}" \
             -H "Content-Type: application/json" \
-            "${API_URL}/api/v1/terraform/remediation-runs/${RUN_ID}/apply-started" \
-            || echo "::warning::apply-started notification failed (non-fatal)"
-
-          # Scrub token from environment immediately.
+            "${API_URL}/api/v1/terraform/remediation-runs/${RUN_ID}/apply-started"
           unset OIDC_TOKEN
 
-      # ----------------------------------------------------------------
-      # 10. Report result to CloudNova (OIDC-authenticated callback)
-      # ----------------------------------------------------------------
+      - name: Terraform apply
+        id: tf_apply
+        if: steps.tf_init.outcome == 'success' && steps.tf_plan.outcome == 'success' && steps.tf_gate.outcome == 'success'
+        shell: bash
+        working-directory: ${{ inputs.terraform_root_path || '.' }}
+        env:
+          TF_INPUT: "false"
+          TF_IN_AUTOMATION: "true"
+        run: |
+          set -euo pipefail
+          terraform apply -auto-approve -no-color 2>&1 | tail -30
+          echo "apply_exit_code=0" >> "$GITHUB_OUTPUT"
+
       - name: Report result to CloudNova
         if: always()
         shell: bash
         env:
           CLOUDNOVA_OIDC_AUDIENCE: "cloudnova-terraform-apply"
-          TF_PLAN_EXIT: ${{ steps.tf_plan.outputs.plan_exit_code || '1' }}
         run: |
           set -euo pipefail
-
-          # Determine success: plan exit code 0 (no changes) or 2 (changes planned).
-          # For Phase 3D-2A we consider both 0 and 2 as "plan succeeded".
-          if [[ "${TF_PLAN_EXIT}" -eq 0 ]] || [[ "${TF_PLAN_EXIT}" -eq 2 ]]; then
-            SUCCESS="true"
-            SUMMARY="Terraform plan succeeded (Phase 3D-2A dry-run; no apply performed)"
-            ERROR_CODE=""
+          if [[ "${{ steps.tf_apply.outcome }}" == "success" ]]; then
+            export SUCCESS=true
+            export SUMMARY="Terraform apply completed successfully"
+            export ERROR_CODE=""
           else
-            SUCCESS="false"
-            SUMMARY="Terraform plan failed"
-            ERROR_CODE="plan_failed"
+            export SUCCESS=false
+            export SUMMARY="Terraform apply failed or was skipped"
+            export ERROR_CODE="apply_failed"
           fi
-
-          # Request a fresh OIDC token.
           OIDC_TOKEN="$(curl --silent --fail \
             -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${CLOUDNOVA_OIDC_AUDIENCE}" \
             | python3 -c 'import sys,json; print(json.load(sys.stdin)["value"])')"
-
-          # Build payload — no secrets, no Terraform state.
-          PAYLOAD=$(python3 -c "
-          import json, os, sys
-          print(json.dumps({
-              'success': ${SUCCESS},
-              'summary': '${SUMMARY}',
-              'applied_commit_sha': os.environ['COMMIT_SHA'],
-              'error_code': '${ERROR_CODE}' or None,
-          }))
-          ")
-
+          PAYLOAD="$(python3 -c "import json,os; print(json.dumps({'success': os.environ['SUCCESS']=='true', 'summary': os.environ['SUMMARY'], 'applied_commit_sha': os.environ['COMMIT_SHA'], 'error_code': os.environ['ERROR_CODE'] or None}))")"
           curl --silent --fail \
             -X POST \
             -H "Authorization: Bearer ${OIDC_TOKEN}" \
             -H "Content-Type: application/json" \
             -d "${PAYLOAD}" \
             "${API_URL}/api/v1/terraform/remediation-runs/${RUN_ID}/apply-result"
-
           unset OIDC_TOKEN
-          echo "Result reported to CloudNova."

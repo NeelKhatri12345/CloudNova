@@ -43,7 +43,11 @@ from app.models.enums import AuditAction, IacRemediationRunStatus
 from app.models.iac_remediation_run import IacRemediationRun
 from app.repositories.aws_account_repository import AWSAccountRepository
 from app.repositories.iac_remediation_run_repository import IacRemediationRunRepository
-from app.schemas.iac_remediation import IacRemediationRunResponse
+from app.repositories.terraform_binding_repository import TerraformBindingRepository
+from app.schemas.iac_remediation import (
+    IacRemediationApplyExecutionContextResponse,
+    IacRemediationRunResponse,
+)
 from app.services.audit_service import AuditService
 from app.services.iac_remediation_state_machine import assert_iac_remediation_transition
 
@@ -57,6 +61,8 @@ _SAFE_SUMMARY_RE = re.compile(r"[^\x20-\x7E\n\r\t]")
 # Workflow filename that must appear in the OIDC token's workflow_ref claim.
 # Prevents arbitrary workflows in the same repository from calling this endpoint.
 CLOUDNOVA_APPLY_WORKFLOW = "cloudnova-remediation-apply.yml"
+CLOUDNOVA_REMEDIATION_ENVIRONMENT = "cloudnova-remediation"
+SUPPORTED_APPLY_RULE_ID = "ebs_gp2_to_gp3"
 
 
 @dataclass(frozen=True)
@@ -102,7 +108,63 @@ class IacRemediationApplyService:
 
         self.run_repo = IacRemediationRunRepository(session)
         self.accounts_repo = AWSAccountRepository(session)
+        self.binding_repo = TerraformBindingRepository(session)
         self.audit_service = AuditService(session)
+
+    # ------------------------------------------------------------------
+    # Public: apply execution context (GitHub Actions, OIDC)
+    # ------------------------------------------------------------------
+
+    async def get_apply_execution_context(
+        self,
+        run_id: int,
+        oidc_token: str,
+    ) -> IacRemediationApplyExecutionContextResponse:
+        claims = await self._verify_oidc_token(oidc_token)
+        run = await self._get_run_for_callback(run_id)
+        self._require_applying(run)
+        self._validate_oidc_claims_against_run(claims, run)
+        self._require_supported_rule(run)
+
+        binding = await self.binding_repo.get_by_id(run.terraform_binding_id)
+        if binding is None or not binding.is_enabled:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "error_code": "terraform_binding_unavailable",
+                    "message": "Terraform binding is not available.",
+                },
+            )
+        if binding.aws_account_id != run.aws_account_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error_code": "binding_account_mismatch",
+                    "message": "Terraform binding AWS account mismatch.",
+                },
+            )
+        if not binding.apply_role_arn:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "error_code": "missing_apply_role_arn",
+                    "message": "Terraform binding apply_role_arn is not configured.",
+                },
+            )
+
+        account = await self.accounts_repo.get_by_id(run.aws_account_id)
+        aws_region = account.default_region if account else "us-east-1"
+
+        return IacRemediationApplyExecutionContextResponse(
+            remediation_run_id=run.id,
+            repository_identifier=run.repository_identifier or "",
+            apply_role_arn=binding.apply_role_arn,
+            aws_region=aws_region,
+            terraform_root_path=binding.terraform_root_path or "",
+            rule_id=run.rule_id,
+            terraform_address=run.terraform_address or "",
+            merged_commit_sha=run.merged_commit_sha or "",
+        )
 
     # ------------------------------------------------------------------
     # Public: receive apply result from GitHub Actions
@@ -136,12 +198,7 @@ class IacRemediationApplyService:
         claims = await self._verify_oidc_token(oidc_token)
 
         # Step 2: fetch run (no user-ownership check — auth is via OIDC token).
-        run = await self.run_repo.get_by_id(run_id)
-        if run is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "run_not_found", "message": "Remediation run not found."},
-            )
+        run = await self._get_run_for_callback(run_id)
 
         # Idempotency: already terminal.
         if run.status in (IacRemediationRunStatus.APPLIED, IacRemediationRunStatus.FAILED):
@@ -161,6 +218,7 @@ class IacRemediationApplyService:
 
         # Step 3: validate OIDC claims against trusted DB state.
         self._validate_oidc_claims_against_run(claims, run)
+        self._require_supported_rule(run)
 
         # Step 4: validate payload commit SHA.
         self._validate_payload_commit_sha(payload, run)
@@ -252,12 +310,7 @@ class IacRemediationApplyService:
         """
         claims = await self._verify_oidc_token(oidc_token)
 
-        run = await self.run_repo.get_by_id(run_id)
-        if run is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={"error_code": "run_not_found", "message": "Remediation run not found."},
-            )
+        run = await self._get_run_for_callback(run_id)
 
         if run.status != IacRemediationRunStatus.APPLYING:
             raise HTTPException(
@@ -308,6 +361,40 @@ class IacRemediationApplyService:
                 detail={"error_code": exc.code, "message": str(exc)},
             ) from exc
 
+    async def _get_run_for_callback(self, run_id: int) -> IacRemediationRun:
+        run = await self.run_repo.get_by_id(run_id)
+        if run is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={"error_code": "run_not_found", "message": "Remediation run not found."},
+            )
+        return run
+
+    @staticmethod
+    def _require_applying(run: IacRemediationRun) -> None:
+        if run.status != IacRemediationRunStatus.APPLYING:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "error_code": "invalid_remediation_state",
+                    "message": (
+                        f"Run is in '{run.status.value}' state; "
+                        "expected APPLYING for apply workflow callbacks."
+                    ),
+                },
+            )
+
+    @staticmethod
+    def _require_supported_rule(run: IacRemediationRun) -> None:
+        if run.rule_id != SUPPORTED_APPLY_RULE_ID:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "error_code": "unsupported_apply_rule",
+                    "message": f"Apply is only supported for rule '{SUPPORTED_APPLY_RULE_ID}'.",
+                },
+            )
+
     def _validate_oidc_claims_against_run(
         self, claims: GitHubOidcClaims, run: IacRemediationRun
     ) -> None:
@@ -340,6 +427,28 @@ class IacRemediationApplyService:
                     "message": (
                         "OIDC token commit SHA does not match the merged commit SHA for this run. "
                         "Apply must target the exact approved and merged commit."
+                    ),
+                },
+            )
+
+        if claims.event_name and claims.event_name != "workflow_dispatch":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error_code": "oidc_event_mismatch",
+                    "message": "OIDC token event_name must be workflow_dispatch.",
+                },
+            )
+
+        env_marker = f":environment:{CLOUDNOVA_REMEDIATION_ENVIRONMENT}"
+        if env_marker not in claims.sub and claims.environment != CLOUDNOVA_REMEDIATION_ENVIRONMENT:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error_code": "oidc_environment_mismatch",
+                    "message": (
+                        f"OIDC token must originate from environment "
+                        f"'{CLOUDNOVA_REMEDIATION_ENVIRONMENT}'."
                     ),
                 },
             )

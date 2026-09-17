@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
@@ -70,6 +70,8 @@ def _binding(**kwargs):
         repository_identifier="org/infra",
         default_branch="main",
         terraform_root_path="terraform",
+        apply_role_arn="arn:aws:iam::123456789012:role/CloudNovaApply",
+        aws_account_id=_ACCOUNT,
     )
     for k, v in kwargs.items():
         setattr(b, k, v)
@@ -104,18 +106,13 @@ def _make_service(*, run=None, binding=None, github_client=None):
     svc.accounts_repo.get_by_id_for_user = AsyncMock(return_value=MagicMock(is_active=True))
     svc.run_repo.get_by_id = AsyncMock(return_value=run)
 
-    _lock_state = {"status": run.status}
-
     async def _locked(_id):
-        r = _run_row(status=_lock_state["status"])
-        return r
+        return run
 
     async def _update(_id, data):
-        if "status" in data:
-            _lock_state["status"] = data["status"]
-        merged = dict(data)
-        merged["status"] = _lock_state["status"]
-        return _run_row(**merged)
+        for key, value in data.items():
+            setattr(run, key, value)
+        return run
 
     svc.run_repo.get_by_id_locked = AsyncMock(side_effect=_locked)
     svc.run_repo.update = AsyncMock(side_effect=_update)
@@ -127,8 +124,18 @@ def _make_service(*, run=None, binding=None, github_client=None):
 def _mock_gh(pr=None):
     gh = MagicMock()
     gh.get_pull_request = AsyncMock(return_value=pr or _pr_payload())
+    gh.get_branch_sha = AsyncMock(return_value=_MERGE_SHA)
     gh.close = AsyncMock()
     return gh
+
+
+@pytest.fixture(autouse=True)
+def _patch_apply_dispatch():
+    with patch(
+        "app.services.iac_remediation_merge_service.IacRemediationApplyDispatchService.dispatch_if_needed",
+        new_callable=AsyncMock,
+    ):
+        yield
 
 
 # ===========================================================================

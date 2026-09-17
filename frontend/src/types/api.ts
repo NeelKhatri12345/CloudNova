@@ -547,6 +547,7 @@ export interface IacRemediationRunResponse {
   awaiting_merge_at?: string | null
   merged_commit_sha?: string | null
   applying_at?: string | null
+  apply_workflow_dispatched_at?: string | null
   apply_started_at?: string | null
   apply_completed_at?: string | null
   applied_commit_sha?: string | null

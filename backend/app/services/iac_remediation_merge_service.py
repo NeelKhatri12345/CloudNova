@@ -30,6 +30,10 @@ from app.repositories.iac_remediation_run_repository import IacRemediationRunRep
 from app.repositories.terraform_binding_repository import TerraformBindingRepository
 from app.schemas.iac_remediation import IacRemediationRunResponse
 from app.services.audit_service import AuditService
+from app.services.iac_remediation_apply_dispatch_service import (
+    IacRemediationApplyDispatchService,
+    SUPPORTED_APPLY_RULE_ID,
+)
 from app.services.iac_remediation_state_machine import assert_iac_remediation_transition
 
 
@@ -242,74 +246,125 @@ class IacRemediationMergeService:
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail={"error_code": exc.code or "github_api_unavailable", "message": str(exc)},
             ) from exc
+
+        branch_head: str = ""
+        default_branch = (binding.default_branch or run.default_branch or "main").strip()
+        try:
+            state = pr_data.get("state", "")
+            is_merged = bool(pr_data.get("merged"))
+            merge_commit_sha = pr_data.get("merge_commit_sha") or None
+            head_sha = pr_data.get("head_sha") or ""
+
+            if state == "closed" and not is_merged:
+                await self.audit_service.log(
+                    user_id=user_id,
+                    action=AuditAction.IAC_REMEDIATION_MERGE_CHECK_FAILED,
+                    target_type="iac_remediation_run",
+                    target_id=run_id,
+                    details={
+                        "error_code": "pr_closed_without_merge",
+                        "pr_number": run.pull_request_number,
+                        "pr_state": state,
+                    },
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "error_code": "pr_closed_without_merge",
+                        "message": "The remediation PR was closed without being merged.",
+                    },
+                )
+
+            if not is_merged:
+                return IacRemediationRunResponse.model_validate(run)
+
+            planned = run.planned_commit_sha or ""
+            if planned and head_sha and head_sha != planned:
+                await self.audit_service.log(
+                    user_id=user_id,
+                    action=AuditAction.IAC_REMEDIATION_MERGE_CHECK_FAILED,
+                    target_type="iac_remediation_run",
+                    target_id=run_id,
+                    details={
+                        "error_code": "pr_head_changed_after_plan",
+                        "planned_commit_sha": planned[:12],
+                        "current_head_sha": head_sha[:12],
+                    },
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "error_code": "pr_head_changed_after_plan",
+                        "message": (
+                            "The PR head commit changed after plan validation. "
+                            "Re-run the plan before proceeding."
+                        ),
+                    },
+                )
+
+            if not merge_commit_sha:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail={
+                        "error_code": "github_invalid_response",
+                        "message": "GitHub did not return a merge commit SHA.",
+                    },
+                )
+
+            if run.rule_id != SUPPORTED_APPLY_RULE_ID:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={
+                        "error_code": "unsupported_apply_rule",
+                        "message": (
+                            f"Real apply is only supported for rule '{SUPPORTED_APPLY_RULE_ID}'."
+                        ),
+                    },
+                )
+            if not binding.apply_role_arn:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail={
+                        "error_code": "missing_apply_role_arn",
+                        "message": "Terraform binding apply_role_arn is not configured.",
+                    },
+                )
+
+            branch_head = await client.get_branch_sha(
+                binding.repository_identifier,
+                default_branch,
+                int(installation_id),
+            )
+        except GitHubError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={"error_code": exc.code, "message": str(exc)},
+            ) from exc
         finally:
             if self._github_client_override is None:
                 await client.close()
 
-        state = pr_data.get("state", "")
-        is_merged = bool(pr_data.get("merged"))
-        merge_commit_sha = pr_data.get("merge_commit_sha") or None
-        head_sha = pr_data.get("head_sha") or ""
-
-        # PR closed but not merged → explicit failure signal (do NOT auto-transition to FAILED)
-        if state == "closed" and not is_merged:
+        if branch_head != merge_commit_sha:
             await self.audit_service.log(
                 user_id=user_id,
                 action=AuditAction.IAC_REMEDIATION_MERGE_CHECK_FAILED,
                 target_type="iac_remediation_run",
                 target_id=run_id,
                 details={
-                    "error_code": "pr_closed_without_merge",
-                    "pr_number": run.pull_request_number,
-                    "pr_state": state,
+                    "error_code": "default_branch_head_mismatch",
+                    "default_branch": default_branch,
+                    "branch_head_sha": branch_head[:12],
+                    "merged_commit_sha": merge_commit_sha[:12],
                 },
             )
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={
-                    "error_code": "pr_closed_without_merge",
-                    "message": "The remediation PR was closed without being merged.",
-                },
-            )
-
-        # Not yet merged → return current run (caller may poll again)
-        if not is_merged:
-            return IacRemediationRunResponse.model_validate(run)
-
-        # ── Commit integrity checks ────────────────────────────────────
-
-        # The HEAD at time of plan must match the PR's HEAD at merge time.
-        # This ensures the exact plan-validated diff was what went in.
-        planned = run.planned_commit_sha or ""
-        if planned and head_sha and head_sha != planned:
-            await self.audit_service.log(
-                user_id=user_id,
-                action=AuditAction.IAC_REMEDIATION_MERGE_CHECK_FAILED,
-                target_type="iac_remediation_run",
-                target_id=run_id,
-                details={
-                    "error_code": "pr_head_changed_after_plan",
-                    "planned_commit_sha": planned[:12],
-                    "current_head_sha": head_sha[:12],
-                },
-            )
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "error_code": "pr_head_changed_after_plan",
+                    "error_code": "default_branch_head_mismatch",
                     "message": (
-                        "The PR head commit changed after plan validation. "
-                        "Re-run the plan before proceeding."
+                        f"Default branch '{default_branch}' HEAD does not match the merged "
+                        "commit SHA. Apply workflow will not be dispatched."
                     ),
-                },
-            )
-
-        if not merge_commit_sha:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail={
-                    "error_code": "github_invalid_response",
-                    "message": "GitHub did not return a merge commit SHA.",
                 },
             )
 
@@ -339,7 +394,13 @@ class IacRemediationMergeService:
             current = locked.status
 
         if current == IacRemediationRunStatus.APPLYING:
-            return IacRemediationRunResponse.model_validate(locked)
+            dispatch = IacRemediationApplyDispatchService(
+                self.session,
+                github_client=self._github_client_override,
+            )
+            await dispatch.dispatch_if_needed(run_id, user_id=user_id)
+            refreshed = await self.run_repo.get_by_id(run_id)
+            return IacRemediationRunResponse.model_validate(refreshed or locked)
 
         assert_iac_remediation_transition(current, IacRemediationRunStatus.APPLYING)
         updated = await self.run_repo.update(
@@ -384,7 +445,14 @@ class IacRemediationMergeService:
                 "status": IacRemediationRunStatus.APPLYING.value,
             },
         )
-        return IacRemediationRunResponse.model_validate(updated)
+
+        dispatch = IacRemediationApplyDispatchService(
+            self.session,
+            github_client=self._github_client_override,
+        )
+        await dispatch.dispatch_if_needed(run_id, user_id=user_id)
+        refreshed = await self.run_repo.get_by_id(run_id)
+        return IacRemediationRunResponse.model_validate(refreshed or updated)
 
     # ------------------------------------------------------------------
     # Apply contract (for Phase 3D-2 consumers)

@@ -5,9 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from typing import Optional
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth_deps import ActiveUserDep, get_current_active_user
@@ -31,7 +29,6 @@ from app.schemas.iac_remediation import (
     IacRemediationRunResponse,
 )
 from app.services.github_terraform_connection_service import GitHubTerraformConnectionService
-from app.services.iac_remediation_apply_service import IacRemediationApplyService, ApplyResultPayload
 from app.services.iac_remediation_merge_service import IacRemediationMergeService
 from app.services.iac_remediation_plan_service import IacRemediationPlanService
 from app.services.iac_remediation_pr_service import IacRemediationPrService
@@ -100,12 +97,6 @@ async def _get_iac_remediation_merge_service(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> IacRemediationMergeService:
     return IacRemediationMergeService(session)
-
-
-async def _get_iac_remediation_apply_service(
-    session: Annotated[AsyncSession, Depends(get_db_session)],
-) -> IacRemediationApplyService:
-    return IacRemediationApplyService(session)
 
 
 @router.post(
@@ -375,67 +366,3 @@ async def check_iac_remediation_merge(
     Caller supplies only run_id; repository/PR-number come from trusted DB state.
     """
     return await service.check_merge(current_user.id, run_id)
-
-
-# ---------------------------------------------------------------------------
-# Apply-result callback endpoints (Phase 3D-2A)
-# ---------------------------------------------------------------------------
-# These endpoints are authenticated via GitHub Actions OIDC token, NOT via
-# the standard CloudNova user JWT.  The endpoint is intentionally placed
-# outside the router-level dependency so it can accept Bearer tokens from
-# GitHub Actions instead of user sessions.
-# ---------------------------------------------------------------------------
-
-_oidc_bearer = HTTPBearer(scheme_name="GitHubActionsOIDC", auto_error=True)
-
-
-@router.post(
-    "/remediation-runs/{run_id}/apply-started",
-    response_model=IacRemediationRunResponse,
-    status_code=status.HTTP_200_OK,
-    summary="[GitHub Actions] Record apply-started for an APPLYING remediation run",
-    dependencies=[],  # OIDC auth — no user session required.
-)
-async def notify_iac_remediation_apply_started(
-    run_id: int,
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(_oidc_bearer)],
-    service: Annotated[IacRemediationApplyService, Depends(_get_iac_remediation_apply_service)],
-) -> IacRemediationRunResponse:
-    """
-    Called by the GitHub Actions apply workflow at start.
-
-    Authentication: GitHub Actions OIDC token (``Authorization: Bearer <id_token>``).
-    No static secrets required.  The OIDC token is verified against GitHub's JWKS.
-
-    Does NOT transition state.  Records ``apply_started_at`` and emits an audit event.
-    """
-    return await service.mark_apply_started(run_id, credentials.credentials)
-
-
-@router.post(
-    "/remediation-runs/{run_id}/apply-result",
-    response_model=IacRemediationRunResponse,
-    status_code=status.HTTP_200_OK,
-    summary="[GitHub Actions] Report apply result for an APPLYING remediation run",
-    dependencies=[],  # OIDC auth — no user session required.
-)
-async def report_iac_remediation_apply_result(
-    run_id: int,
-    body: ApplyResultPayload,
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(_oidc_bearer)],
-    service: Annotated[IacRemediationApplyService, Depends(_get_iac_remediation_apply_service)],
-) -> IacRemediationRunResponse:
-    """
-    Called by the GitHub Actions apply workflow on success or failure.
-
-    Authentication: GitHub Actions OIDC token (``Authorization: Bearer <id_token>``).
-    No static secrets required.  The OIDC token claims are validated against trusted
-    DB state (repository, commit SHA, workflow identity).
-
-    Transitions APPLYING → APPLIED (success) or APPLYING → FAILED (failure).
-    Only safe, sanitized metadata is persisted.  No Terraform state, plan JSON,
-    credentials, or OIDC tokens are stored.
-
-    Idempotent: repeated calls for an already-resolved run return the current state.
-    """
-    return await service.report_apply_result(run_id, credentials.credentials, body)
