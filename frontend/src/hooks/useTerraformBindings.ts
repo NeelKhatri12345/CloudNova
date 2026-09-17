@@ -6,6 +6,9 @@ import type {
   TerraformBindingResponse,
   TerraformIndexRefreshResponse,
   GitHubConnectionTestResponse,
+  IacRemediationRunListResponse,
+  IacRemediationRunResponse,
+  IacRemediationRunCreateRequest,
 } from '@/types/api'
 
 export const TERRAFORM_BINDINGS_KEY = 'terraform-bindings'
@@ -42,6 +45,31 @@ export function useTestGitHubTerraformConnection(accountId: number) {
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [TERRAFORM_BINDINGS_KEY, accountId] })
+    },
+  })
+}
+
+export const IAC_REMEDIATION_RUNS_KEY = 'iac-remediation-runs'
+
+export function useIacRemediationRuns(accountId: number) {
+  return useQuery<IacRemediationRunListResponse, Error>({
+    queryKey: [IAC_REMEDIATION_RUNS_KEY, accountId],
+    queryFn: () =>
+      apiClient.get<IacRemediationRunListResponse>('/api/v1/terraform/remediation-runs', {
+        account_id: accountId,
+      }),
+    enabled: accountId > 0,
+    staleTime: 30_000,
+  })
+}
+
+export function useCreateIacRemediationRun(accountId: number) {
+  const queryClient = useQueryClient()
+  return useMutation<IacRemediationRunResponse, Error, IacRemediationRunCreateRequest>({
+    mutationFn: (body) =>
+      apiClient.post<IacRemediationRunResponse>('/api/v1/terraform/remediation-runs', body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [IAC_REMEDIATION_RUNS_KEY, accountId] })
     },
   })
 }

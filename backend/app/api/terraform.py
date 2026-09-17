@@ -23,7 +23,13 @@ from app.schemas.terraform import (
     TerraformPlanValidationRequest,
     TerraformPlanValidationResult,
 )
+from app.schemas.iac_remediation import (
+    IacRemediationRunCreateRequest,
+    IacRemediationRunListResponse,
+    IacRemediationRunResponse,
+)
 from app.services.github_terraform_connection_service import GitHubTerraformConnectionService
+from app.services.iac_remediation_service import IacRemediationService
 from app.services.terraform_binding_service import TerraformBindingService
 from app.services.terraform_change_generation_service import TerraformChangeGenerationService
 from app.services.terraform_management_service import TerraformManagementService
@@ -64,6 +70,12 @@ async def _get_github_connection_service(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> GitHubTerraformConnectionService:
     return GitHubTerraformConnectionService(session)
+
+
+async def _get_iac_remediation_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> IacRemediationService:
+    return IacRemediationService(session)
 
 
 @router.post(
@@ -208,3 +220,47 @@ async def get_terraform_management_status(
         resource_id,
         resource_type,
     )
+
+
+@router.post(
+    "/remediation-runs",
+    response_model=IacRemediationRunResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create IaC remediation run from an approved approval",
+)
+async def create_iac_remediation_run(
+    current_user: ActiveUserDep,
+    body: IacRemediationRunCreateRequest,
+    service: Annotated[IacRemediationService, Depends(_get_iac_remediation_service)],
+) -> IacRemediationRunResponse:
+    return await service.create_run(current_user.id, body)
+
+
+@router.get(
+    "/remediation-runs",
+    response_model=IacRemediationRunListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List IaC remediation runs for an AWS account",
+)
+async def list_iac_remediation_runs(
+    current_user: ActiveUserDep,
+    service: Annotated[IacRemediationService, Depends(_get_iac_remediation_service)],
+    account_id: Annotated[int, Query(ge=1, description="Database ID of the AWS account.")],
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> IacRemediationRunListResponse:
+    return await service.list_runs(current_user.id, account_id, skip=skip, limit=limit)
+
+
+@router.get(
+    "/remediation-runs/{run_id}",
+    response_model=IacRemediationRunResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get one IaC remediation run",
+)
+async def get_iac_remediation_run(
+    current_user: ActiveUserDep,
+    service: Annotated[IacRemediationService, Depends(_get_iac_remediation_service)],
+    run_id: int,
+) -> IacRemediationRunResponse:
+    return await service.get_run(current_user.id, run_id)

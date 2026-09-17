@@ -88,4 +88,20 @@ class AuditAction(str, enum.Enum):
     TERRAFORM_BINDING_DISABLED = "terraform_binding_disabled"
     TERRAFORM_STATE_INDEX_REFRESHED = "terraform_state_index_refreshed"
     GITHUB_REPOSITORY_CONNECTION_TESTED = "github_repository_connection_tested"
+    IAC_REMEDIATION_RUN_CREATED = "iac_remediation_run_created"
+    IAC_REMEDIATION_RUN_STATUS_CHANGED = "iac_remediation_run_status_changed"
+
+
+class IacRemediationRunStatus(str, enum.Enum):
+    """Lifecycle status for Terraform/IaC remediation runs."""
+
+    GENERATING = "generating"
+    PR_CREATED = "pr_created"
+    PLAN_RUNNING = "plan_running"
+    PLAN_PASSED = "plan_passed"
+    PLAN_FAILED = "plan_failed"
+    AWAITING_MERGE = "awaiting_merge"
+    APPLYING = "applying"
+    APPLIED = "applied"
+    FAILED = "failed"
 

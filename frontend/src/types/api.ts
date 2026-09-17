@@ -505,6 +505,50 @@ export interface TerraformBindingListResponse {
   total: number
 }
 
+export type IacRemediationRunStatus =
+  | 'generating'
+  | 'pr_created'
+  | 'plan_running'
+  | 'plan_passed'
+  | 'plan_failed'
+  | 'awaiting_merge'
+  | 'applying'
+  | 'applied'
+  | 'failed'
+
+export interface IacRemediationRunCreateRequest {
+  approval_request_id: number
+}
+
+export interface IacRemediationRunResponse {
+  id: number
+  created_at: string
+  updated_at: string
+  approval_request_id: number
+  aws_account_id: number
+  terraform_binding_id: number
+  initiated_by_user_id?: number | null
+  status: IacRemediationRunStatus
+  rule_id: string
+  resource_id: string
+  resource_type: string
+  terraform_address?: string | null
+  terraform_resource_type?: string | null
+  repository_identifier?: string | null
+  default_branch: string
+  remediation_branch?: string | null
+  pull_request_number?: number | null
+  pull_request_url?: string | null
+  commit_sha?: string | null
+  error_code?: string | null
+  error_message?: string | null
+}
+
+export interface IacRemediationRunListResponse {
+  runs: IacRemediationRunResponse[]
+  total: number
+}
+
 export interface GitHubConnectionTestResponse {
   accessible: boolean
   repository_identifier?: string | null
