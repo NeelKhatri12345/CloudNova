@@ -210,6 +210,73 @@ class GitHubClient:
         commit = payload.get("commit") or {}
         return str(commit.get("sha") or "")
 
+    async def get_commit_sha(
+        self,
+        repository_identifier: str,
+        ref: str,
+        installation_id: int,
+    ) -> str:
+        """Resolve a branch name or commit SHA to the commit object SHA."""
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}/commits/{ref}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code == 404:
+            raise GitHubError(
+                "GitHub commit not found.",
+                code="github_commit_not_found",
+                status_code=404,
+            )
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+        return str(payload.get("sha") or "")
+
+    async def get_commit_tree_sha(
+        self,
+        repository_identifier: str,
+        ref: str,
+        installation_id: int,
+    ) -> str:
+        """Return the git tree SHA for a branch name or commit ref."""
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}/commits/{ref}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code == 404:
+            raise GitHubError(
+                "GitHub commit not found.",
+                code="github_commit_not_found",
+                status_code=404,
+            )
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+        commit = payload.get("commit") or {}
+        tree = commit.get("tree") or {}
+        tree_sha = str(tree.get("sha") or "")
+        if not tree_sha:
+            raise GitHubError("Commit tree missing in response.", code="github_invalid_response")
+        return tree_sha
+
     async def list_tree_blobs(
         self,
         repository_identifier: str,

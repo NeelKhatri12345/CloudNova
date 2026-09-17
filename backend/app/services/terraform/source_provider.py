@@ -37,8 +37,16 @@ class TerraformSourceProvider(ABC):
     """Load Terraform configuration sources for a binding."""
 
     @abstractmethod
-    async def load_terraform_root_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
-        """Return .tf files and .terraform.lock.hcl under the binding Terraform root."""
+    async def load_terraform_root_files(
+        self,
+        binding: TerraformBinding,
+        *,
+        git_ref: Optional[str] = None,
+    ) -> List[TerraformSourceFile]:
+        """Return .tf files and .terraform.lock.hcl under the binding Terraform root.
+
+        git_ref: optional branch name or commit SHA (GitHub provider only).
+        """
 
     async def load_tf_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
         """Return .tf files available for the binding."""
@@ -74,7 +82,12 @@ class LocalFilesystemTerraformSourceProvider(TerraformSourceProvider):
             )
         return root
 
-    async def load_terraform_root_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
+    async def load_terraform_root_files(
+        self,
+        binding: TerraformBinding,
+        *,
+        git_ref: Optional[str] = None,
+    ) -> List[TerraformSourceFile]:
         root = self._resolve_root(binding)
         files: List[TerraformSourceFile] = []
         for path in sorted(root.rglob("*.tf")):

@@ -29,6 +29,7 @@ from app.schemas.iac_remediation import (
     IacRemediationRunResponse,
 )
 from app.services.github_terraform_connection_service import GitHubTerraformConnectionService
+from app.services.iac_remediation_plan_service import IacRemediationPlanService
 from app.services.iac_remediation_pr_service import IacRemediationPrService
 from app.services.iac_remediation_service import IacRemediationService
 from app.services.terraform_binding_service import TerraformBindingService
@@ -83,6 +84,12 @@ async def _get_iac_remediation_pr_service(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> IacRemediationPrService:
     return IacRemediationPrService(session)
+
+
+async def _get_iac_remediation_plan_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> IacRemediationPlanService:
+    return IacRemediationPlanService(session)
 
 
 @router.post(
@@ -292,3 +299,21 @@ async def create_iac_remediation_pr(
     All values come from the existing TerraformBinding and change-generation result.
     """
     return await service.create_pr(current_user.id, run_id)
+
+
+@router.post(
+    "/remediation-runs/{run_id}/plan",
+    response_model=IacRemediationRunResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Run Terraform plan safety validation for a PR-created remediation run",
+)
+async def plan_iac_remediation_run(
+    current_user: ActiveUserDep,
+    run_id: int,
+    service: Annotated[IacRemediationPlanService, Depends(_get_iac_remediation_plan_service)],
+) -> IacRemediationRunResponse:
+    """
+    Plans the remediation branch/commit (not default branch), validates safety, and transitions
+    PR_CREATED -> PLAN_RUNNING -> PLAN_PASSED | PLAN_FAILED.
+    """
+    return await service.run_plan(current_user.id, run_id)

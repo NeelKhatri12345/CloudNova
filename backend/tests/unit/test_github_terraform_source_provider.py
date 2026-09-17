@@ -27,7 +27,7 @@ def _binding(**kwargs):
 async def test_load_tf_files_preserves_paths():
     mock_client = MagicMock()
     mock_client.get_repository = AsyncMock(return_value={"full_name": "org/infra"})
-    mock_client.get_branch_sha = AsyncMock(return_value="abc123")
+    mock_client.get_commit_tree_sha = AsyncMock(return_value="abc123")
     mock_client.list_tree_blobs = AsyncMock(
         return_value=[
             ("terraform/main.tf", "sha1"),

@@ -27,6 +27,7 @@ export {
   useIacRemediationRuns,
   useCreateIacRemediationRun,
   useCreateIacRemediationPr,
+  usePlanIacRemediationRun,
   TERRAFORM_BINDINGS_KEY,
   IAC_REMEDIATION_RUNS_KEY,
 } from './useTerraformBindings'

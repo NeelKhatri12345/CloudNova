@@ -80,13 +80,18 @@ class GitHubTerraformSourceProvider(TerraformSourceProvider):
             raise TerraformSourceError("Repository identifier is required for GitHub source.")
         parse_repository_identifier(binding.repository_identifier)
 
-    async def load_terraform_root_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
+    async def load_terraform_root_files(
+        self,
+        binding: TerraformBinding,
+        *,
+        git_ref: Optional[str] = None,
+    ) -> List[TerraformSourceFile]:
         self._validate_binding(binding)
         settings = get_settings()
         root_prefix = normalize_terraform_root(binding.terraform_root_path)
-        branch = (binding.default_branch or "main").strip()
-        if not branch:
-            raise TerraformSourceError("default_branch must be configured.")
+        ref = (git_ref or (binding.default_branch or "main")).strip()
+        if not ref:
+            raise TerraformSourceError("git ref must be configured.")
 
         client = self._build_client()
         try:
@@ -94,13 +99,13 @@ class GitHubTerraformSourceProvider(TerraformSourceProvider):
                 binding.repository_identifier,
                 int(binding.github_installation_id),
             )
-            tree_sha = await client.get_branch_sha(
+            tree_sha = await client.get_commit_tree_sha(
                 binding.repository_identifier,
-                branch,
+                ref,
                 int(binding.github_installation_id),
             )
             if not tree_sha:
-                raise TerraformSourceError("Could not resolve branch commit.")
+                raise TerraformSourceError("Could not resolve commit tree.")
 
             blobs = await client.list_tree_blobs(
                 binding.repository_identifier,

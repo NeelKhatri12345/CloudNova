@@ -1,6 +1,7 @@
 """Schemas for IaC remediation runs."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
@@ -32,6 +33,10 @@ class IacRemediationRunResponse(BaseResponseSchema):
     pull_request_number: Optional[int] = None
     pull_request_url: Optional[str] = None
     commit_sha: Optional[str] = None
+    planned_commit_sha: Optional[str] = None
+    plan_summary: Optional[str] = None
+    plan_started_at: Optional[datetime] = None
+    plan_completed_at: Optional[datetime] = None
     error_code: Optional[str] = None
     error_message: Optional[str] = None
 

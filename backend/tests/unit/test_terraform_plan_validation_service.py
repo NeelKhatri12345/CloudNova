@@ -143,7 +143,7 @@ async def test_safe_plan_pipeline(session, change_service):
     svc.binding_repo.get_by_id = AsyncMock(return_value=binding)
 
     with patch(
-        "app.services.terraform_plan_validation_service.build_terraform_aws_env",
+        "app.services.terraform.plan_execution.build_terraform_aws_env",
         return_value={"PATH": "/usr/bin"},
     ):
         result = await svc.validate_plan(
@@ -183,7 +183,7 @@ async def test_init_failure(session, change_service):
     svc.binding_repo.get_by_id = AsyncMock(return_value=binding)
 
     with patch(
-        "app.services.terraform_plan_validation_service.build_terraform_aws_env",
+        "app.services.terraform.plan_execution.build_terraform_aws_env",
         return_value={},
     ):
         result = await svc.validate_plan(

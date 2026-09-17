@@ -540,6 +540,10 @@ export interface IacRemediationRunResponse {
   pull_request_number?: number | null
   pull_request_url?: string | null
   commit_sha?: string | null
+  planned_commit_sha?: string | null
+  plan_summary?: string | null
+  plan_started_at?: string | null
+  plan_completed_at?: string | null
   error_code?: string | null
   error_message?: string | null
 }

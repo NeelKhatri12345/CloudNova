@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import Enum, ForeignKey, Integer, String, Text
+from datetime import datetime
+
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import BaseModel
@@ -62,6 +64,11 @@ class IacRemediationRun(BaseModel):
     pull_request_number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     pull_request_url: Mapped[Optional[str]] = mapped_column(String(1024), nullable=True)
     commit_sha: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+    planned_commit_sha: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    plan_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    plan_started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    plan_completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     error_code: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
