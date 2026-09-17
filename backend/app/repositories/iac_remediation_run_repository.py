@@ -25,6 +25,19 @@ class IacRemediationRunRepository(AsyncBaseRepository[IacRemediationRun]):
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_latest_for_approval(
+        self,
+        approval_request_id: int,
+    ) -> Optional[IacRemediationRun]:
+        stmt = (
+            select(IacRemediationRun)
+            .where(IacRemediationRun.approval_request_id == approval_request_id)
+            .order_by(IacRemediationRun.created_at.desc())
+            .limit(1)
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def find_active_for_approval(
         self,
         approval_request_id: int,

@@ -56,7 +56,7 @@ async def create_approval_request(
     service: Annotated[ApprovalService, Depends(get_approval_service)],
 ) -> ApprovalRequestResponse:
     try:
-        return await service.create_request(
+        req = await service.create_request(
             aws_account_id=body.aws_account_id,
             requester_id=current_user.id,
             rule_id=body.rule_id,
@@ -66,7 +66,9 @@ async def create_approval_request(
             estimated_savings=body.estimated_savings,
             currency=body.currency,
             evidence=body.evidence,
+            execution_mode=body.execution_mode,
         )
+        return await service.to_response(req)
     except ValueError as exc:
         raise _map_value_error(exc)
 
@@ -93,7 +95,8 @@ async def list_approval_requests(
             skip=skip,
             limit=limit,
         )
-        return ApprovalRequestListResponse(requests=requests, total=len(requests))
+        responses = [await service.to_response(r) for r in requests]
+        return ApprovalRequestListResponse(requests=responses, total=len(responses))
     except ValueError as exc:
         raise _map_value_error(exc)
 
@@ -111,7 +114,7 @@ async def get_approval_request(
 ) -> ApprovalRequestResponse:
     try:
         req = await service.get_request(id, current_user.id)
-        return req
+        return await service.to_response(req)
     except ValueError as exc:
         raise _map_value_error(exc)
 
@@ -128,7 +131,8 @@ async def approve_request(
     service: Annotated[ApprovalService, Depends(get_approval_service)],
 ) -> ApprovalRequestResponse:
     try:
-        return await service.approve_request(id, current_user.id)
+        req = await service.approve_request(id, current_user.id)
+        return await service.to_response(req)
     except ValueError as exc:
         raise _map_value_error(exc)
 
@@ -146,6 +150,7 @@ async def reject_request(
     service: Annotated[ApprovalService, Depends(get_approval_service)],
 ) -> ApprovalRequestResponse:
     try:
-        return await service.reject_request(id, current_user.id, body.reason)
+        req = await service.reject_request(id, current_user.id, body.reason)
+        return await service.to_response(req)
     except ValueError as exc:
         raise _map_value_error(exc)

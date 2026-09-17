@@ -18,9 +18,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import AsyncSessionLocal
 from app.core.logging import get_logger
 from app.models.approval_request import ApprovalRequest
-from app.models.enums import ApprovalStatus, AuditAction
+from fastapi import HTTPException
+
+from app.models.enums import ApprovalExecutionMode, ApprovalStatus, AuditAction
 from app.repositories.approval_repository import ApprovalRequestRepository
+from app.repositories.iac_remediation_run_repository import IacRemediationRunRepository
+from app.schemas.approval import (
+    ApprovalRemediationRunSummary,
+    ApprovalRequestResponse,
+)
+from app.schemas.iac_remediation import IacRemediationRunCreateRequest
+from app.services.approval_execution import validate_execution_mode_for_rule
 from app.services.audit_service import AuditService
+from app.services.iac_remediation_service import IacRemediationService
 
 logger = get_logger(__name__)
 
@@ -208,9 +218,11 @@ class ApprovalService:
         estimated_savings: Optional[float] = None,
         currency: str = "USD",
         evidence: Dict[str, Any],
+        execution_mode: ApprovalExecutionMode = ApprovalExecutionMode.DIRECT_AWS,
     ) -> ApprovalRequest:
         """Create a new human approval request for an optimization finding."""
         await self._get_owned_account(aws_account_id, requester_id)
+        validate_execution_mode_for_rule(execution_mode, rule_id)
 
         # Retest configuration rules:
         from app.core.config import get_settings
@@ -252,6 +264,7 @@ class ApprovalService:
             "currency": currency,
             "evidence": evidence,
             "status": ApprovalStatus.PENDING,
+            "execution_mode": execution_mode,
         })
 
         await self.audit_service.log(
@@ -263,9 +276,30 @@ class ApprovalService:
                 "message": f"Requested execution approval for '{resource_id}'",
                 "rule_id": rule_id,
                 "resource_id": resource_id,
+                "execution_mode": execution_mode.value,
             },
         )
         return req
+
+    async def to_response(self, req: ApprovalRequest) -> ApprovalRequestResponse:
+        run_repo = IacRemediationRunRepository(self.session)
+        run = await run_repo.get_latest_for_approval(req.id)
+        summary = (
+            ApprovalRemediationRunSummary(id=run.id, status=run.status) if run is not None else None
+        )
+        payload = {
+            name: getattr(req, name)
+            for name in ApprovalRequestResponse.model_fields
+            if name not in ("iac_remediation_run", "requester", "approver")
+        }
+        requester = getattr(req, "requester", None)
+        approver = getattr(req, "approver", None)
+        if isinstance(getattr(requester, "username", None), str):
+            payload["requester"] = requester
+        if isinstance(getattr(approver, "username", None), str):
+            payload["approver"] = approver
+        base = ApprovalRequestResponse.model_validate(payload)
+        return base.model_copy(update={"iac_remediation_run": summary})
 
     async def get_request(self, request_id: int, user_id: int) -> Optional[ApprovalRequest]:
         """Return the request if owned by user; raise ValueError if access denied."""
@@ -310,8 +344,15 @@ class ApprovalService:
             action=AuditAction.APPROVE,
             target_type="approval_request",
             target_id=req.id,
-            details={"message": f"Request approved by user {approver_id}"},
+            details={
+                "message": f"Request approved by user {approver_id}",
+                "execution_mode": req.execution_mode.value,
+            },
         )
+
+        if req.execution_mode == ApprovalExecutionMode.TERRAFORM_IAC:
+            await self._start_terraform_remediation(req, approver_id)
+            return req
 
         # Transition to EXECUTING (validated by state machine)
         _assert_transition(req.status, ApprovalStatus.EXECUTING)
@@ -323,13 +364,37 @@ class ApprovalService:
             action=AuditAction.EXECUTE_START,
             target_type="approval_request",
             target_id=req.id,
-            details={"message": "Mock background execution task spawned"},
+            details={"message": "Direct AWS execution task spawned"},
         )
 
-        # Spawn the background simulator — only once per approval
         asyncio.create_task(execute_approval_request_background(req.id))
 
         return req
+
+    async def _start_terraform_remediation(
+        self,
+        req: ApprovalRequest,
+        approver_id: int,
+    ) -> None:
+        """Create IaC remediation run for an approved Terraform-mode request."""
+        run_repo = IacRemediationRunRepository(self.session)
+        existing = await run_repo.get_latest_for_approval(req.id)
+        if existing is not None:
+            return
+
+        iac_service = IacRemediationService(self.session)
+        try:
+            await iac_service.create_run(
+                approver_id,
+                IacRemediationRunCreateRequest(approval_request_id=req.id),
+            )
+        except HTTPException as exc:
+            detail = exc.detail
+            if isinstance(detail, dict):
+                message = detail.get("message", str(detail))
+            else:
+                message = str(detail)
+            raise ValueError(message) from exc
 
     async def reject_request(
         self,

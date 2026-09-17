@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import BaseModel
-from app.models.enums import ApprovalStatus
+from app.models.enums import ApprovalExecutionMode, ApprovalStatus
 
 if TYPE_CHECKING:
     from app.models.aws_account import AWSAccount
@@ -46,6 +46,12 @@ class ApprovalRequest(BaseModel):
         Enum(ApprovalStatus, name="approval_status", native_enum=False),
         default=ApprovalStatus.PENDING,
         index=True,
+        nullable=False,
+    )
+    execution_mode: Mapped[ApprovalExecutionMode] = mapped_column(
+        Enum(ApprovalExecutionMode, name="approval_execution_mode", native_enum=False),
+        default=ApprovalExecutionMode.DIRECT_AWS,
+        server_default=ApprovalExecutionMode.DIRECT_AWS.value,
         nullable=False,
     )
     rejection_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

@@ -31,6 +31,13 @@ class ApprovalStatus(str, enum.Enum):
     FAILED = "failed"
 
 
+class ApprovalExecutionMode(str, enum.Enum):
+    """How an approved optimization is executed."""
+
+    DIRECT_AWS = "direct_aws"
+    TERRAFORM_IAC = "terraform_iac"
+
+
 class SavingsMeasurementStatus(str, enum.Enum):
     """Lifecycle status for realized savings measurement."""
 

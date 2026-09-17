@@ -353,6 +353,27 @@ export interface OptimizationFindingsResponse {
 // ---------------------------------------------------------------------------
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'executing' | 'executed' | 'failed'
+
+export type ApprovalExecutionMode = 'direct_aws' | 'terraform_iac'
+
+export type IacRemediationRunStatus =
+  | 'generating'
+  | 'pr_created'
+  | 'plan_running'
+  | 'plan_passed'
+  | 'plan_failed'
+  | 'awaiting_merge'
+  | 'applying'
+  | 'applied'
+  | 'failed'
+
+export interface ApprovalRemediationRunSummary {
+  id: number
+  status: IacRemediationRunStatus
+}
+
+/** Rules that support Terraform + GitHub PR execution at approval time. */
+export const TERRAFORM_IAC_APPROVAL_RULES = new Set(['ebs_gp2_to_gp3'])
 export type AuditAction = 'request_approval' | 'approve' | 'reject' | 'execute_start' | 'execute_success' | 'execute_failure'
 
 export interface UserMinResponse {
@@ -376,6 +397,8 @@ export interface ApprovalRequestResponse {
   currency: string
   evidence: Record<string, any>
   status: ApprovalStatus
+  execution_mode: ApprovalExecutionMode
+  iac_remediation_run?: ApprovalRemediationRunSummary | null
   rejection_reason: string | null
   execution_result: Record<string, any> | null
   approved_at: string | null
@@ -504,17 +527,6 @@ export interface TerraformBindingListResponse {
   bindings: TerraformBindingResponse[]
   total: number
 }
-
-export type IacRemediationRunStatus =
-  | 'generating'
-  | 'pr_created'
-  | 'plan_running'
-  | 'plan_passed'
-  | 'plan_failed'
-  | 'awaiting_merge'
-  | 'applying'
-  | 'applied'
-  | 'failed'
 
 export interface IacRemediationRunCreateRequest {
   approval_request_id: number

@@ -24,7 +24,8 @@ from fastapi.testclient import TestClient
 from botocore.exceptions import ClientError
 
 from app.main import app
-from app.models.enums import ApprovalStatus, AuditAction
+from app.models.enums import ApprovalExecutionMode, ApprovalStatus, AuditAction
+from app.schemas.approval import ApprovalRequestResponse
 from app.api.approvals import get_approval_service
 from app.api.audit import get_audit_service
 from app.core.auth_deps import get_current_active_user
@@ -59,6 +60,7 @@ def _make_req(id=1, rule_id="ec2_idle_underutilized", status=ApprovalStatus.PEND
     req.currency = "USD"
     req.evidence = {}
     req.status = status
+    req.execution_mode = ApprovalExecutionMode.DIRECT_AWS
     req.execution_result = None
     req.rejection_reason = None
     req.requester = None
@@ -68,6 +70,22 @@ def _make_req(id=1, rule_id="ec2_idle_underutilized", status=ApprovalStatus.PEND
     req.created_at = datetime.utcnow()
     req.updated_at = datetime.utcnow()
     return req
+
+
+def _response_from_req(req) -> ApprovalRequestResponse:
+    payload = {
+        name: getattr(req, name)
+        for name in ApprovalRequestResponse.model_fields
+        if name not in ("iac_remediation_run", "requester", "approver")
+    }
+    return ApprovalRequestResponse.model_validate(payload)
+
+
+def _wire_approval_response_mocks(svc: MagicMock) -> None:
+    async def _to_resp(r):
+        return _response_from_req(r)
+
+    svc.to_response = AsyncMock(side_effect=_to_resp)
 
 
 def _lifecycle_patches():
@@ -105,6 +123,7 @@ class TestE2EAPIFlow:
     def test_post_approval_request_success(self, client):
         svc = MagicMock()
         svc.create_request = AsyncMock(return_value=_make_req(id=10, rule_id="ec2_idle_underutilized"))
+        _wire_approval_response_mocks(svc)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         payload = {
@@ -127,6 +146,7 @@ class TestE2EAPIFlow:
     def test_get_approval_request_by_id(self, client):
         svc = MagicMock()
         svc.get_request = AsyncMock(return_value=_make_req(id=10, rule_id="ebs_unattached"))
+        _wire_approval_response_mocks(svc)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.get(f"{_API}/10")
@@ -141,6 +161,7 @@ class TestE2EAPIFlow:
             _make_req(id=1, rule_id="ebs_gp2_to_gp3"),
             _make_req(id=2, rule_id="s3_lifecycle_opportunity")
         ])
+        _wire_approval_response_mocks(svc)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.get(f"{_API}?account_id=42")
@@ -154,6 +175,7 @@ class TestE2EAPIFlow:
         svc = MagicMock()
         req = _make_req(id=10, status=ApprovalStatus.EXECUTING)
         svc.approve_request = AsyncMock(return_value=req)
+        _wire_approval_response_mocks(svc)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.post(f"{_API}/10/approve")
@@ -165,6 +187,7 @@ class TestE2EAPIFlow:
         svc = MagicMock()
         req = _make_req(id=10, status=ApprovalStatus.REJECTED)
         svc.reject_request = AsyncMock(return_value=req)
+        _wire_approval_response_mocks(svc)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.post(f"{_API}/10/reject", json={"reason": "Not needed right now"})

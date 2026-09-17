@@ -1,9 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@services/api'
 import type {
+  ApprovalExecutionMode,
   ApprovalRequestResponse,
   ApprovalRequestListResponse,
   ApprovalStatus,
+  IacRemediationRunStatus,
 } from '@/types/api'
 
 export const APPROVALS_KEY = 'approvals'
@@ -21,9 +23,14 @@ export function useApprovals(accountId: number, status?: ApprovalStatus) {
     refetchInterval: (query) => {
       // Only poll automatically while a request is EXECUTING (background simulator is running).
       // Pending requests are human-gated — no need for aggressive polling.
-      const hasExecuting = query.state.data?.requests.some(
-        (r) => r.status === 'executing'
-      )
+      const hasExecuting = query.state.data?.requests.some((r) => {
+        if (r.status === 'executing') return true
+        if (r.execution_mode !== 'terraform_iac') return false
+        const terminal: IacRemediationRunStatus[] = ['applied', 'failed', 'plan_failed']
+        const remStatus = r.iac_remediation_run?.status
+        if (!remStatus) return r.status === 'approved'
+        return !terminal.includes(remStatus)
+      })
       return hasExecuting ? 2000 : false
     },
   })
@@ -43,6 +50,7 @@ export function useCreateApprovalRequest() {
       estimated_savings: number | null
       currency: string
       evidence: Record<string, any>
+      execution_mode?: ApprovalExecutionMode
     }
   >({
     mutationFn: (body) => apiClient.post<ApprovalRequestResponse>('/api/v1/approvals', body),
@@ -60,6 +68,7 @@ export function useApproveRequest() {
       apiClient.post<ApprovalRequestResponse>(`/api/v1/approvals/${id}/approve`),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: [APPROVALS_KEY, variables.accountId] })
+      queryClient.invalidateQueries({ queryKey: ['iac-remediation-runs', variables.accountId] })
       queryClient.invalidateQueries({ queryKey: [AUDIT_LOGS_KEY] })
     },
   })

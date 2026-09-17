@@ -19,7 +19,8 @@ from fastapi.testclient import TestClient
 
 from app.core.auth_deps import get_current_active_user
 from app.main import app
-from app.models.enums import ApprovalStatus, AuditAction
+from app.models.enums import ApprovalExecutionMode, ApprovalStatus, AuditAction
+from app.schemas.approval import ApprovalRequestResponse
 from app.api.approvals import get_approval_service
 from app.api.audit import get_audit_service
 from app.services.approval_service import _assert_transition, _VALID_TRANSITIONS
@@ -55,6 +56,7 @@ def _make_req(**kwargs):
         currency="USD",
         evidence={"size_gb": 100},
         status=ApprovalStatus.PENDING,
+        execution_mode=ApprovalExecutionMode.DIRECT_AWS,
         rejection_reason=None,
         execution_result=None,
         approved_at=None,
@@ -66,6 +68,15 @@ def _make_req(**kwargs):
     )
     defaults.update(kwargs)
     return MagicMock(**defaults)
+
+
+def _response_from_req(req) -> ApprovalRequestResponse:
+    payload = {
+        name: getattr(req, name)
+        for name in ApprovalRequestResponse.model_fields
+        if name not in ("iac_remediation_run", "requester", "approver")
+    }
+    return ApprovalRequestResponse.model_validate(payload)
 
 
 def _lifecycle_patches():
@@ -190,7 +201,9 @@ class TestStateMachineTransitions:
 class TestCreateApprovalRequest:
     def test_success_returns_201(self, client):
         svc = MagicMock()
-        svc.create_request = AsyncMock(return_value=_make_req())
+        req = _make_req()
+        svc.create_request = AsyncMock(return_value=req)
+        svc.to_response = AsyncMock(return_value=_response_from_req(req))
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.post(_API, json=_VALID_PAYLOAD)
@@ -248,6 +261,7 @@ class TestApproveRequest:
         req = _make_req(status=ApprovalStatus.EXECUTING, approver_id=7, approved_at=datetime.utcnow())
         svc = MagicMock()
         svc.approve_request = AsyncMock(return_value=req)
+        svc.to_response = AsyncMock(return_value=_response_from_req(req))
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.post(f"{_API}/1/approve")
@@ -290,6 +304,7 @@ class TestRejectRequest:
         req = _make_req(status=ApprovalStatus.REJECTED, rejection_reason="Not needed", rejected_at=datetime.utcnow())
         svc = MagicMock()
         svc.reject_request = AsyncMock(return_value=req)
+        svc.to_response = AsyncMock(return_value=_response_from_req(req))
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.post(f"{_API}/1/reject", json={"reason": "Not needed"})
@@ -397,6 +412,10 @@ class TestListApprovals:
         ]
         svc = MagicMock()
         svc.list_requests = AsyncMock(return_value=requests)
+        async def _to_resp(r):
+            return _response_from_req(r)
+
+        svc.to_response = AsyncMock(side_effect=_to_resp)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.get(f"{_API}?account_id=42")

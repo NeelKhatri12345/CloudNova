@@ -15,9 +15,12 @@ import type {
   OptimizationFinding,
   FindingSeverity,
   ApprovalRequestResponse,
+  ApprovalExecutionMode,
   AuditLogResponse,
   SavingsMeasurementResponse,
 } from '@/types/api'
+import { TERRAFORM_IAC_APPROVAL_RULES } from '@/types/api'
+import ApprovalRemediationPanel from '@components/ApprovalRemediationPanel'
 import {
   Card,
   Button,
@@ -75,6 +78,14 @@ const STATUS_LABELS: Record<string, string> = {
   executing: 'Executing',
   executed: 'Executed',
   failed: 'Failed',
+}
+
+function executionModeLabel(mode?: ApprovalExecutionMode): string {
+  return mode === 'terraform_iac' ? 'Terraform + GitHub PR' : 'Direct AWS'
+}
+
+function isTerraformApproval(req: ApprovalRequestResponse): boolean {
+  return req.execution_mode === 'terraform_iac'
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -185,8 +196,18 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
   const hasSavings = f.estimated_monthly_savings != null
   const isInsufficient = f.confidence === 'insufficient_data'
 
+  const terraformInProgress =
+    approval &&
+    isTerraformApproval(approval) &&
+    approval.status === 'approved' &&
+    approval.iac_remediation_run &&
+    !['applied', 'failed', 'plan_failed'].includes(approval.iac_remediation_run.status)
+
   const hasActiveApproval = approval &&
-    (approval.status === 'pending' || approval.status === 'executing' || approval.status === 'executed')
+    (approval.status === 'pending' ||
+      approval.status === 'executing' ||
+      approval.status === 'executed' ||
+      terraformInProgress)
 
   const renderAction = () => {
     if (!approval) {
@@ -358,7 +379,12 @@ function ApprovalReviewCard({
   onViewDetails: () => void
 }) {
   const isPending = req.status === 'pending'
-  const isExecuting = req.status === 'executing'
+  const isDirectExecuting = req.status === 'executing' && !isTerraformApproval(req)
+  const isTerraformActive =
+    isTerraformApproval(req) &&
+    req.status === 'approved' &&
+    req.iac_remediation_run &&
+    !['applied', 'failed', 'plan_failed'].includes(req.iac_remediation_run.status)
 
   return (
     <Card>
@@ -367,13 +393,16 @@ function ApprovalReviewCard({
           {/* Status + badges row */}
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={STATUS_VARIANTS[req.status]}>
-              <span className={isExecuting ? 'flex items-center gap-1.5' : ''}>
-                {isExecuting && <span className="inline-block w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />}
+              <span className={isDirectExecuting || isTerraformActive ? 'flex items-center gap-1.5' : ''}>
+                {(isDirectExecuting || isTerraformActive) && (
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
+                )}
                 {STATUS_LABELS[req.status]}
               </span>
             </Badge>
             <Badge variant="neutral">{req.rule_id}</Badge>
             <Badge variant="neutral">{req.region}</Badge>
+            <Badge variant="neutral">{executionModeLabel(req.execution_mode)}</Badge>
           </div>
 
           {/* Resource */}
@@ -432,10 +461,15 @@ function ApprovalReviewCard({
                 <Button variant="primary" size="sm" onClick={onApprove}>Approve</Button>
               </div>
             )}
-            {isExecuting && (
+            {isDirectExecuting && (
               <div className="flex items-center gap-1.5 text-xs text-sky-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
-                Executing…
+                Live AWS mutation…
+              </div>
+            )}
+            {isTerraformActive && req.iac_remediation_run && (
+              <div className="text-xs text-indigo-300 font-medium">
+                Remediation: {req.iac_remediation_run.status.replace(/_/g, ' ').toUpperCase()}
               </div>
             )}
             <Button variant="ghost" size="sm" onClick={onViewDetails}>
@@ -454,9 +488,11 @@ function ApprovalReviewCard({
 
 function ApprovalDetailsModal({
   req,
+  accountId,
   onClose,
 }: {
   req: ApprovalRequestResponse
+  accountId: number
   onClose: () => void
 }) {
   return (
@@ -492,6 +528,11 @@ function ApprovalDetailsModal({
             <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Resource</p>
             <p className="text-xs font-mono text-white break-all mt-0.5">{req.resource_id}</p>
             <p className="text-[11px] text-[var(--cn-text-muted)]">{req.resource_type} · {req.region}</p>
+          </div>
+
+          <div>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Execution Method</p>
+            <p className="text-sm text-[var(--cn-text-secondary)] mt-0.5">{executionModeLabel(req.execution_mode)}</p>
           </div>
 
           {/* Impact */}
@@ -532,15 +573,19 @@ function ApprovalDetailsModal({
             </div>
           )}
 
-          {/* Execution result */}
-          {req.execution_result && (() => {
+          {isTerraformApproval(req) && req.iac_remediation_run && accountId > 0 && (
+            <ApprovalRemediationPanel accountId={accountId} summary={req.iac_remediation_run} />
+          )}
+
+          {/* Direct AWS execution result */}
+          {!isTerraformApproval(req) && req.execution_result && (() => {
             const res = req.execution_result as any;
             const isSuccess = res.success;
             const isDryRun = res.dry_run;
             
             return (
               <div className="space-y-2.5 bg-[var(--cn-bg-surface-elevated)] rounded-md border border-[var(--cn-border)] p-3">
-                <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Execution Summary</p>
+                <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Execution</p>
                 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
@@ -609,6 +654,93 @@ function ApprovalDetailsModal({
 }
 
 // ---------------------------------------------------------------------------
+// Request approval (execution method)
+// ---------------------------------------------------------------------------
+
+function RequestApprovalModal({
+  finding,
+  onConfirm,
+  onCancel,
+  isLoading,
+  error,
+}: {
+  finding: OptimizationFinding
+  onConfirm: (mode: ApprovalExecutionMode) => void
+  onCancel: () => void
+  isLoading: boolean
+  error: string | null
+}) {
+  const supportsTerraform = TERRAFORM_IAC_APPROVAL_RULES.has(finding.rule_id)
+  const [mode, setMode] = useState<ApprovalExecutionMode>('direct_aws')
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      <div className="cn-card max-w-md w-full border border-[var(--cn-border-hover)] bg-[var(--cn-bg-card)]/98 shadow-2xl !p-5">
+        <h3 className="text-sm font-semibold text-white mb-1">Request Approval</h3>
+        <p className="text-xs text-[var(--cn-text-secondary)] mb-4">
+          Choose how this optimization should be executed after approval.
+        </p>
+
+        <div className="space-y-3 mb-4">
+          <label className="flex gap-2 cursor-pointer text-xs">
+            <input
+              type="radio"
+              name="execution_mode"
+              checked={mode === 'direct_aws'}
+              onChange={() => setMode('direct_aws')}
+            />
+            <span>
+              <strong className="text-white block">Direct AWS</strong>
+              <span className="text-[var(--cn-text-muted)]">Apply the optimization directly through AWS.</span>
+            </span>
+          </label>
+          {supportsTerraform && (
+            <label className="flex gap-2 cursor-pointer text-xs">
+              <input
+                type="radio"
+                name="execution_mode"
+                checked={mode === 'terraform_iac'}
+                onChange={() => setMode('terraform_iac')}
+              />
+              <span>
+                <strong className="text-white block">Terraform + GitHub PR</strong>
+                <span className="text-[var(--cn-text-muted)]">
+                  Generate a Terraform change and create a GitHub PR for review before applying.
+                </span>
+              </span>
+            </label>
+          )}
+        </div>
+
+        <div className="bg-[var(--cn-bg-surface-elevated)] rounded-md p-3 mb-4 text-xs space-y-1">
+          <div className="flex justify-between gap-2">
+            <span className="text-[var(--cn-text-muted)]">Rule</span>
+            <span className="font-mono text-indigo-300">{finding.rule_id}</span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <span className="text-[var(--cn-text-muted)]">Method</span>
+            <span className="text-white">{executionModeLabel(mode)}</span>
+          </div>
+        </div>
+
+        {error && (
+          <div className="px-3 py-2 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-400 mb-3">
+            {error}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2.5">
+          <Button variant="secondary" size="sm" onClick={onCancel} disabled={isLoading}>Cancel</Button>
+          <Button variant="primary" size="sm" loading={isLoading} onClick={() => onConfirm(mode)}>
+            Submit Request
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Approve Confirmation Modal
 // ---------------------------------------------------------------------------
 
@@ -628,10 +760,16 @@ function ApproveModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="cn-card max-w-md w-full border border-[var(--cn-border-hover)] bg-[var(--cn-bg-card)]/98 shadow-2xl !p-5">
-        <h3 className="text-sm font-semibold text-white mb-1">Approve AWS Execution Request</h3>
-        <p className="text-xs text-amber-400/90 mb-4 font-medium">
-          ⚠ You are approving an AWS action. This will trigger execution automatically.
-        </p>
+        <h3 className="text-sm font-semibold text-white mb-1">Approve Optimization Request</h3>
+        {isTerraformApproval(req) ? (
+          <p className="text-xs text-indigo-300/90 mb-4 font-medium">
+            This will start Terraform + GitHub PR remediation. AWS is not mutated directly from CloudNova.
+          </p>
+        ) : (
+          <p className="text-xs text-amber-400/90 mb-4 font-medium">
+            ⚠ You are approving direct AWS execution. This will trigger a live AWS mutation automatically.
+          </p>
+        )}
 
         {/* Details summary */}
         <div className="bg-[var(--cn-bg-surface-elevated)] rounded-md p-3 mb-4 space-y-2 text-xs">
@@ -657,6 +795,10 @@ function ApproveModal({
               <span className="font-mono text-emerald-400">+{fmtSavings(req.estimated_savings, req.currency)}/mo</span>
             </div>
           )}
+          <div className="flex justify-between gap-2">
+            <span className="text-[var(--cn-text-muted)]">Execution</span>
+            <span className="text-white">{executionModeLabel(req.execution_mode)}</span>
+          </div>
         </div>
 
         {error && (
@@ -807,6 +949,7 @@ const RecommendationsPage: React.FC = () => {
   const [approvalModal, setApprovalModal] = useState<ApprovalRequestResponse | null>(null)
   const [rejectModal, setRejectModal] = useState<ApprovalRequestResponse | null>(null)
   const [detailsModal, setDetailsModal] = useState<ApprovalRequestResponse | null>(null)
+  const [requestModalFinding, setRequestModalFinding] = useState<OptimizationFinding | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
 
   // Per-finding inline error state
@@ -942,7 +1085,10 @@ const RecommendationsPage: React.FC = () => {
   }, [allFindings])
 
   // Handlers
-  const handleRequestApproval = useCallback(async (f: OptimizationFinding) => {
+  const handleRequestApproval = useCallback(async (
+    f: OptimizationFinding,
+    executionMode: ApprovalExecutionMode = 'direct_aws',
+  ) => {
     const key = `${f.rule_id}-${f.resource_id}`
     setFindingErrors(prev => ({ ...prev, [key]: '' }))
     try {
@@ -955,7 +1101,9 @@ const RecommendationsPage: React.FC = () => {
         estimated_savings: f.estimated_monthly_savings,
         currency: f.currency ?? 'USD',
         evidence: f.evidence,
+        execution_mode: executionMode,
       })
+      setRequestModalFinding(null)
     } catch (err) {
       setFindingErrors(prev => ({
         ...prev,
@@ -963,6 +1111,14 @@ const RecommendationsPage: React.FC = () => {
       }))
     }
   }, [createApprovalMutation, selectedAccountId])
+
+  const openRequestApproval = useCallback((f: OptimizationFinding) => {
+    if (TERRAFORM_IAC_APPROVAL_RULES.has(f.rule_id)) {
+      setRequestModalFinding(f)
+      return
+    }
+    handleRequestApproval(f, 'direct_aws')
+  }, [handleRequestApproval])
 
   const handleApproveConfirm = useCallback(async () => {
     if (!approvalModal) return
@@ -1194,7 +1350,7 @@ const RecommendationsPage: React.FC = () => {
                         key={`${selectedAccountId}-${key}-${i}`}
                         finding={f}
                         approval={approvalsMap[key]}
-                        onRequestApproval={() => handleRequestApproval(f)}
+                        onRequestApproval={() => openRequestApproval(f)}
                         isRequesting={createApprovalMutation.isPending}
                         requestError={findingErrors[key] || null}
                         allowRetest={allowRetest}
@@ -1362,7 +1518,18 @@ const RecommendationsPage: React.FC = () => {
       {detailsModal && (
         <ApprovalDetailsModal
           req={detailsModal}
+          accountId={selectedAccountId}
           onClose={() => setDetailsModal(null)}
+        />
+      )}
+
+      {requestModalFinding && (
+        <RequestApprovalModal
+          finding={requestModalFinding}
+          onConfirm={(mode) => handleRequestApproval(requestModalFinding, mode)}
+          onCancel={() => setRequestModalFinding(null)}
+          isLoading={createApprovalMutation.isPending}
+          error={findingErrors[`${requestModalFinding.rule_id}-${requestModalFinding.resource_id}`] || null}
         />
       )}
     </div>
