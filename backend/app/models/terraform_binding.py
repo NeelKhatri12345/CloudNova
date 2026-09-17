@@ -56,6 +56,9 @@ class TerraformBinding(BaseModel):
     state_s3_region: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     # Optional cross-account role for state bucket access (reference only).
     state_role_arn: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # IAM role ARN assumed via GitHub Actions OIDC for Terraform apply execution.
+    # Must have permissions to manage the bound resources and read/write state.
+    apply_role_arn: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     workspace_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     index_status: Mapped[TerraformIndexStatus] = mapped_column(

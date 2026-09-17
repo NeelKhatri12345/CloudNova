@@ -52,6 +52,10 @@ def _run_row(**kwargs):
         applying_at=None,
         error_code=None,
         error_message=None,
+        apply_started_at=None,
+        apply_completed_at=None,
+        applied_commit_sha=None,
+        apply_summary=None,
         created_at=_now(),
         updated_at=_now(),
     )

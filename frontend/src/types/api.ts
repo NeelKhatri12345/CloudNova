@@ -547,6 +547,18 @@ export interface IacRemediationRunResponse {
   awaiting_merge_at?: string | null
   merged_commit_sha?: string | null
   applying_at?: string | null
+  apply_started_at?: string | null
+  apply_completed_at?: string | null
+  applied_commit_sha?: string | null
+  apply_summary?: string | null
+  error_code?: string | null
+  error_message?: string | null
+}
+
+export interface ApplyResultPayload {
+  success: boolean
+  summary?: string | null
+  applied_commit_sha?: string | null
   error_code?: string | null
   error_message?: string | null
 }

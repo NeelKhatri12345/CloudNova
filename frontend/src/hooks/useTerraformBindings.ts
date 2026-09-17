@@ -9,6 +9,7 @@ import type {
   IacRemediationRunListResponse,
   IacRemediationRunResponse,
   IacRemediationRunCreateRequest,
+  ApplyResultPayload,  // Re-exported below for GitHub Actions consumers
 } from '@/types/api'
 
 export const TERRAFORM_BINDINGS_KEY = 'terraform-bindings'
@@ -125,6 +126,32 @@ export function useCreateIacRemediationPr(accountId: number) {
     },
   })
 }
+
+/**
+ * Poll a remediation run for apply status updates.
+ *
+ * The apply-started and apply-result endpoints are called exclusively by
+ * GitHub Actions using OIDC bearer tokens — they are not browser mutations.
+ * This hook allows the UI to observe apply progress by polling the run GET endpoint.
+ */
+export function useIacRemediationRun(runId: number) {
+  return useQuery<IacRemediationRunResponse, Error>({
+    queryKey: [IAC_REMEDIATION_RUNS_KEY, 'single', runId],
+    queryFn: () =>
+      apiClient.get<IacRemediationRunResponse>(
+        `/api/v1/terraform/remediation-runs/${runId}`,
+      ),
+    enabled: runId > 0,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
+  })
+}
+
+/**
+ * Placeholder type for apply result payloads — used by GitHub Actions, not the browser.
+ * Exported so TypeScript consumers can reference the shape.
+ */
+export type { ApplyResultPayload }
 
 export function useRefreshTerraformBinding(accountId: number) {
   const queryClient = useQueryClient()

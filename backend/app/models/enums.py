@@ -101,6 +101,9 @@ class AuditAction(str, enum.Enum):
     IAC_REMEDIATION_MERGE_DETECTED = "iac_remediation_merge_detected"
     IAC_REMEDIATION_APPLYING_ENTERED = "iac_remediation_applying_entered"
     IAC_REMEDIATION_MERGE_CHECK_FAILED = "iac_remediation_merge_check_failed"
+    IAC_REMEDIATION_APPLY_STARTED = "iac_remediation_apply_started"
+    IAC_REMEDIATION_APPLY_COMPLETED = "iac_remediation_apply_completed"
+    IAC_REMEDIATION_APPLY_FAILED = "iac_remediation_apply_failed"
 
 
 class IacRemediationRunStatus(str, enum.Enum):

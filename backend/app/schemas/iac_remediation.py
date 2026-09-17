@@ -40,6 +40,10 @@ class IacRemediationRunResponse(BaseResponseSchema):
     awaiting_merge_at: Optional[datetime] = None
     merged_commit_sha: Optional[str] = None
     applying_at: Optional[datetime] = None
+    apply_started_at: Optional[datetime] = None
+    apply_completed_at: Optional[datetime] = None
+    applied_commit_sha: Optional[str] = None
+    apply_summary: Optional[str] = None
     error_code: Optional[str] = None
     error_message: Optional[str] = None
 

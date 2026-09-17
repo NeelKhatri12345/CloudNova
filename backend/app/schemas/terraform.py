@@ -35,6 +35,14 @@ class TerraformBindingCreate(BaseModel):
         max_length=2048,
         description="Optional IAM role ARN for cross-account S3 state access.",
     )
+    apply_role_arn: Optional[str] = Field(
+        None,
+        max_length=2048,
+        description=(
+            "IAM role ARN assumed via GitHub Actions OIDC to run terraform apply. "
+            "Must be pre-configured with a trust policy for the GitHub OIDC provider."
+        ),
+    )
     workspace_name: Optional[str] = Field(None, max_length=255)
     github_installation_id: Optional[int] = Field(
         None,
@@ -60,6 +68,14 @@ class TerraformBindingUpdate(BaseModel):
     state_s3_key: Optional[str] = Field(None, max_length=1024)
     state_s3_region: Optional[str] = Field(None, max_length=32)
     state_role_arn: Optional[str] = Field(None, max_length=2048)
+    apply_role_arn: Optional[str] = Field(
+        None,
+        max_length=2048,
+        description=(
+            "IAM role ARN assumed via GitHub Actions OIDC to run terraform apply. "
+            "Must be pre-configured in the customer AWS account with an OIDC trust policy."
+        ),
+    )
     workspace_name: Optional[str] = Field(None, max_length=255)
     github_installation_id: Optional[int] = Field(None, ge=1)
     is_enabled: Optional[bool] = None
@@ -91,6 +107,7 @@ class TerraformBindingResponse(BaseResponseSchema):
     state_s3_key: Optional[str]
     state_s3_region: Optional[str]
     state_role_arn: Optional[str]
+    apply_role_arn: Optional[str] = None
     workspace_name: Optional[str]
     index_status: TerraformIndexStatus
     last_indexed_at: Optional[datetime]
