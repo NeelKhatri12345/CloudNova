@@ -74,6 +74,19 @@ export function useCreateIacRemediationRun(accountId: number) {
   })
 }
 
+export function useCreateIacRemediationPr(accountId: number) {
+  const queryClient = useQueryClient()
+  return useMutation<IacRemediationRunResponse, Error, number>({
+    mutationFn: (runId) =>
+      apiClient.post<IacRemediationRunResponse>(
+        `/api/v1/terraform/remediation-runs/${runId}/create-pr`,
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [IAC_REMEDIATION_RUNS_KEY, accountId] })
+    },
+  })
+}
+
 export function useRefreshTerraformBinding(accountId: number) {
   const queryClient = useQueryClient()
   return useMutation<TerraformIndexRefreshResponse, Error, number>({

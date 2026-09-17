@@ -50,6 +50,31 @@ def normalize_repo_relative_path(path: str) -> str:
     return normalized
 
 
+def make_remediation_branch_name(approval_id: int, rule_id: str) -> str:
+    """Deterministic, sanitized remediation branch name."""
+    safe_rule = re.sub(r"[^a-zA-Z0-9_.-]", "-", rule_id)[:48]
+    return f"cloudnova/remediate/{approval_id}-{safe_rule}"
+
+
+def validate_branch_name(name: str) -> None:
+    """Reject unsafe branch names."""
+    if not name:
+        raise GitHubError("Branch name must not be empty.", code="github_branch_creation_failed")
+    if _TRAVERSAL.search(name.replace("\\", "/")):
+        raise GitHubError("Unsafe branch name rejected.", code="github_branch_creation_failed")
+    if ".." in name:
+        raise GitHubError("Unsafe branch name rejected.", code="github_branch_creation_failed")
+
+
+def build_repo_file_path(terraform_root_path: str, source_file_relative_path: str) -> str:
+    """Build the full repository-relative path for a Terraform source file."""
+    root = normalize_terraform_root(terraform_root_path)
+    rel = normalize_repo_relative_path(source_file_relative_path)
+    if root:
+        return f"{root}/{rel}"
+    return rel
+
+
 def path_within_root(repo_path: str, root_prefix: str) -> bool:
     """Return True if repo_path is root_prefix or under it."""
     repo_path = normalize_repo_relative_path(repo_path) if repo_path else ""

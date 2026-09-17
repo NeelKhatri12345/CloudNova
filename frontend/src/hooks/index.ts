@@ -26,6 +26,7 @@ export {
   useTestGitHubTerraformConnection,
   useIacRemediationRuns,
   useCreateIacRemediationRun,
+  useCreateIacRemediationPr,
   TERRAFORM_BINDINGS_KEY,
   IAC_REMEDIATION_RUNS_KEY,
 } from './useTerraformBindings'

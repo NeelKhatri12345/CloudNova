@@ -29,6 +29,7 @@ from app.schemas.iac_remediation import (
     IacRemediationRunResponse,
 )
 from app.services.github_terraform_connection_service import GitHubTerraformConnectionService
+from app.services.iac_remediation_pr_service import IacRemediationPrService
 from app.services.iac_remediation_service import IacRemediationService
 from app.services.terraform_binding_service import TerraformBindingService
 from app.services.terraform_change_generation_service import TerraformChangeGenerationService
@@ -76,6 +77,12 @@ async def _get_iac_remediation_service(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> IacRemediationService:
     return IacRemediationService(session)
+
+
+async def _get_iac_remediation_pr_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> IacRemediationPrService:
+    return IacRemediationPrService(session)
 
 
 @router.post(
@@ -264,3 +271,24 @@ async def get_iac_remediation_run(
     run_id: int,
 ) -> IacRemediationRunResponse:
     return await service.get_run(current_user.id, run_id)
+
+
+@router.post(
+    "/remediation-runs/{run_id}/create-pr",
+    response_model=IacRemediationRunResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Create a GitHub branch and PR for a GENERATING IaC remediation run",
+)
+async def create_iac_remediation_pr(
+    current_user: ActiveUserDep,
+    run_id: int,
+    service: Annotated[IacRemediationPrService, Depends(_get_iac_remediation_pr_service)],
+) -> IacRemediationRunResponse:
+    """
+    Drives a GENERATING run through GitHub write operations:
+    branch creation → Terraform file commit → PR creation → PR_CREATED.
+
+    The caller may NOT supply repository, branch, Terraform address, or file path.
+    All values come from the existing TerraformBinding and change-generation result.
+    """
+    return await service.create_pr(current_user.id, run_id)

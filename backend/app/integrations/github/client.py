@@ -15,6 +15,8 @@ from app.integrations.github.auth import (
     create_app_jwt,
 )
 from app.integrations.github.errors import GitHubError
+import base64
+
 from app.integrations.github.paths import parse_repository_identifier
 from app.services.execution.service import scrub_sensitive_data
 
@@ -286,3 +288,178 @@ class GitHubClient:
                 code="github_api_unavailable",
             )
         return content.decode("utf-8")
+
+    # ------------------------------------------------------------------
+    # Write operations (Phase 3B-2 — restricted to branch/file/PR only)
+    # ------------------------------------------------------------------
+
+    async def create_branch(
+        self,
+        repository_identifier: str,
+        branch_name: str,
+        from_sha: str,
+        installation_id: int,
+    ) -> None:
+        """Create a branch ref. Silently succeeds if the branch already exists."""
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.post(
+                f"/repos/{owner}/{repo}/git/refs",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"ref": f"refs/heads/{branch_name}", "sha": from_sha},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+
+        if response.status_code == 422:
+            # Branch already exists — treat as idempotent success.
+            return
+        if response.status_code >= 400:
+            raise GitHubError(
+                scrub_sensitive_data(f"Branch creation failed (status {response.status_code})."),
+                code="github_branch_creation_failed",
+                status_code=response.status_code,
+            )
+
+    async def get_file_sha(
+        self,
+        repository_identifier: str,
+        file_path: str,
+        branch: str,
+        installation_id: int,
+    ) -> Optional[str]:
+        """Return the blob SHA of a file on a given branch (None if not found)."""
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}/contents/{file_path}",
+                params={"ref": branch},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+        return payload.get("sha") or None
+
+    async def create_or_update_file(
+        self,
+        repository_identifier: str,
+        file_path: str,
+        commit_message: str,
+        content: str,
+        branch: str,
+        installation_id: int,
+        *,
+        current_sha: Optional[str] = None,
+    ) -> str:
+        """Create or update a single file. Returns the commit SHA."""
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+
+        encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
+        body: Dict[str, Any] = {
+            "message": commit_message,
+            "content": encoded,
+            "branch": branch,
+        }
+        if current_sha:
+            body["sha"] = current_sha
+
+        try:
+            response = await client.put(
+                f"/repos/{owner}/{repo}/contents/{file_path}",
+                headers={"Authorization": f"Bearer {token}"},
+                json=body,
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+
+        if response.status_code == 409:
+            raise GitHubError(
+                "Commit conflict — branch may have diverged.",
+                code="github_conflict",
+                status_code=409,
+            )
+        if response.status_code >= 400:
+            raise GitHubError(
+                scrub_sensitive_data(f"Commit failed (status {response.status_code})."),
+                code="github_commit_failed",
+                status_code=response.status_code,
+            )
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+
+        commit = payload.get("commit") or {}
+        sha = str(commit.get("sha") or "")
+        if not sha:
+            raise GitHubError("Commit SHA missing in response.", code="github_commit_failed")
+        return sha
+
+    async def create_pull_request(
+        self,
+        repository_identifier: str,
+        title: str,
+        body: str,
+        head_branch: str,
+        base_branch: str,
+        installation_id: int,
+    ) -> Tuple[int, str]:
+        """Create a PR. Returns (pr_number, pr_html_url)."""
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.post(
+                f"/repos/{owner}/{repo}/pulls",
+                headers={"Authorization": f"Bearer {token}"},
+                json={
+                    "title": title,
+                    "body": body,
+                    "head": head_branch,
+                    "base": base_branch,
+                },
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+
+        if response.status_code == 422:
+            # Likely PR already exists for this head/base — surface cleanly.
+            try:
+                msg = response.json().get("message", "")
+            except Exception:
+                msg = ""
+            raise GitHubError(
+                scrub_sensitive_data(f"PR creation validation failed: {msg}"),
+                code="github_pr_creation_failed",
+                status_code=422,
+            )
+        if response.status_code >= 400:
+            raise GitHubError(
+                scrub_sensitive_data(f"PR creation failed (status {response.status_code})."),
+                code="github_pr_creation_failed",
+                status_code=response.status_code,
+            )
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+
+        pr_number = payload.get("number")
+        html_url = str(payload.get("html_url") or "")
+        if not pr_number:
+            raise GitHubError("PR number missing in response.", code="github_pr_creation_failed")
+        return int(pr_number), html_url

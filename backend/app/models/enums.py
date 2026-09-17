@@ -90,6 +90,10 @@ class AuditAction(str, enum.Enum):
     GITHUB_REPOSITORY_CONNECTION_TESTED = "github_repository_connection_tested"
     IAC_REMEDIATION_RUN_CREATED = "iac_remediation_run_created"
     IAC_REMEDIATION_RUN_STATUS_CHANGED = "iac_remediation_run_status_changed"
+    IAC_REMEDIATION_BRANCH_CREATED = "iac_remediation_branch_created"
+    IAC_REMEDIATION_COMMIT_CREATED = "iac_remediation_commit_created"
+    IAC_REMEDIATION_PR_CREATED = "iac_remediation_pr_created"
+    IAC_REMEDIATION_FAILED = "iac_remediation_failed"
 
 
 class IacRemediationRunStatus(str, enum.Enum):
