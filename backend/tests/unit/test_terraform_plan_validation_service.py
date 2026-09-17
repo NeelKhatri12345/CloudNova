@@ -55,7 +55,7 @@ def change_service():
             )
         ]
     )
-    svc.source_provider = provider
+    svc._source_provider_override = provider
     return svc
 
 
@@ -137,6 +137,8 @@ async def test_safe_plan_pipeline(session, change_service):
     svc.account_repo = MagicMock()
     svc.account_repo.get_by_id_for_user = AsyncMock(return_value=MagicMock(role_arn=None, default_region="us-east-1"))
     binding = MagicMock()
+    binding.github_installation_id = None
+    binding.repository_identifier = None
     svc.binding_repo = MagicMock()
     svc.binding_repo.get_by_id = AsyncMock(return_value=binding)
 
@@ -175,7 +177,10 @@ async def test_init_failure(session, change_service):
     svc.account_repo = MagicMock()
     svc.account_repo.get_by_id_for_user = AsyncMock(return_value=MagicMock(role_arn=None))
     svc.binding_repo = MagicMock()
-    svc.binding_repo.get_by_id = AsyncMock(return_value=MagicMock())
+    binding = MagicMock()
+    binding.github_installation_id = None
+    binding.repository_identifier = None
+    svc.binding_repo.get_by_id = AsyncMock(return_value=binding)
 
     with patch(
         "app.services.terraform_plan_validation_service.build_terraform_aws_env",
@@ -200,7 +205,10 @@ async def test_terraform_binary_unavailable(session, change_service):
     svc.account_repo = MagicMock()
     svc.account_repo.get_by_id_for_user = AsyncMock(return_value=MagicMock())
     svc.binding_repo = MagicMock()
-    svc.binding_repo.get_by_id = AsyncMock(return_value=MagicMock())
+    binding = MagicMock()
+    binding.github_installation_id = None
+    binding.repository_identifier = None
+    svc.binding_repo.get_by_id = AsyncMock(return_value=binding)
 
     result = await svc.validate_plan(
         7,

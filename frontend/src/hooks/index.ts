@@ -23,6 +23,7 @@ export {
   useTerraformBindings,
   useCreateTerraformBinding,
   useRefreshTerraformBinding,
+  useTestGitHubTerraformConnection,
   TERRAFORM_BINDINGS_KEY,
 } from './useTerraformBindings'
 

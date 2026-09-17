@@ -87,4 +87,5 @@ class AuditAction(str, enum.Enum):
     TERRAFORM_BINDING_UPDATED = "terraform_binding_updated"
     TERRAFORM_BINDING_DISABLED = "terraform_binding_disabled"
     TERRAFORM_STATE_INDEX_REFRESHED = "terraform_state_index_refreshed"
+    GITHUB_REPOSITORY_CONNECTION_TESTED = "github_repository_connection_tested"
 

@@ -14,11 +14,8 @@ from app.schemas.terraform import TerraformChangeGenerationRequest, TerraformCha
 from app.services.terraform.generators.ebs_gp2_to_gp3 import RULE_ID as EBS_GP2_TO_GP3_RULE
 from app.services.terraform.generators.ebs_gp2_to_gp3 import generate_ebs_gp2_to_gp3_change
 from app.services.terraform.hcl_resource_editor import HclResourceEditorError
-from app.services.terraform.source_provider import (
-    LocalFilesystemTerraformSourceProvider,
-    TerraformSourceError,
-    TerraformSourceProvider,
-)
+from app.services.terraform.source_provider import TerraformSourceError, TerraformSourceProvider
+from app.services.terraform.source_resolver import resolve_terraform_source_provider
 from app.services.terraform_management_service import TerraformManagementService
 
 _SUPPORTED_RULES = frozenset({EBS_GP2_TO_GP3_RULE})
@@ -37,7 +34,7 @@ class TerraformChangeGenerationService:
         self.session = session
         self.management_service = TerraformManagementService(session)
         self.binding_repo = TerraformBindingRepository(session)
-        self.source_provider = source_provider or LocalFilesystemTerraformSourceProvider()
+        self._source_provider_override = source_provider
 
     async def generate_change(
         self,
@@ -111,7 +108,8 @@ class TerraformChangeGenerationService:
             )
 
         try:
-            source_files = await self.source_provider.load_tf_files(binding)
+            provider = self._source_provider_override or resolve_terraform_source_provider(binding)
+            source_files = await provider.load_tf_files(binding)
             generated = generate_ebs_gp2_to_gp3_change(
                 terraform_address=status.terraform_address,
                 source_files=source_files,

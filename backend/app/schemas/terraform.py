@@ -36,6 +36,11 @@ class TerraformBindingCreate(BaseModel):
         description="Optional IAM role ARN for cross-account S3 state access.",
     )
     workspace_name: Optional[str] = Field(None, max_length=255)
+    github_installation_id: Optional[int] = Field(
+        None,
+        ge=1,
+        description="GitHub App installation ID with read access to repository_identifier.",
+    )
     is_enabled: bool = True
 
     @field_validator("state_backend_type")
@@ -56,7 +61,19 @@ class TerraformBindingUpdate(BaseModel):
     state_s3_region: Optional[str] = Field(None, max_length=32)
     state_role_arn: Optional[str] = Field(None, max_length=2048)
     workspace_name: Optional[str] = Field(None, max_length=255)
+    github_installation_id: Optional[int] = Field(None, ge=1)
     is_enabled: Optional[bool] = None
+
+
+class GitHubConnectionTestResponse(BaseModel):
+    accessible: bool
+    repository_identifier: Optional[str] = None
+    default_branch: str
+    terraform_root_path: str
+    installation_id: Optional[int] = None
+    file_count: int = 0
+    reason_code: Optional[str] = None
+    message: Optional[str] = None
 
 
 class TerraformBindingResponse(BaseResponseSchema):
@@ -66,6 +83,7 @@ class TerraformBindingResponse(BaseResponseSchema):
     name: str
     is_enabled: bool
     repository_identifier: Optional[str]
+    github_installation_id: Optional[int] = None
     default_branch: str
     terraform_root_path: str
     state_backend_type: TerraformStateBackendType
@@ -80,7 +98,7 @@ class TerraformBindingResponse(BaseResponseSchema):
     indexed_resource_count: int
     github_connected: bool = Field(
         False,
-        description="GitHub authorization is not implemented in this phase.",
+        description="True when github_installation_id and repository_identifier are configured.",
     )
 
 

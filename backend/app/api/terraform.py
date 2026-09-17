@@ -15,6 +15,7 @@ from app.schemas.terraform import (
     TerraformBindingListResponse,
     TerraformBindingResponse,
     TerraformBindingUpdate,
+    GitHubConnectionTestResponse,
     TerraformChangeGenerationRequest,
     TerraformChangeResult,
     TerraformIndexRefreshResponse,
@@ -22,6 +23,7 @@ from app.schemas.terraform import (
     TerraformPlanValidationRequest,
     TerraformPlanValidationResult,
 )
+from app.services.github_terraform_connection_service import GitHubTerraformConnectionService
 from app.services.terraform_binding_service import TerraformBindingService
 from app.services.terraform_change_generation_service import TerraformChangeGenerationService
 from app.services.terraform_management_service import TerraformManagementService
@@ -56,6 +58,12 @@ async def _get_plan_validation_service(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> TerraformPlanValidationService:
     return TerraformPlanValidationService(session)
+
+
+async def _get_github_connection_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> GitHubTerraformConnectionService:
+    return GitHubTerraformConnectionService(session)
 
 
 @router.post(
@@ -127,6 +135,20 @@ async def refresh_terraform_binding_index(
     binding_id: int,
 ) -> TerraformIndexRefreshResponse:
     return await service.refresh_binding_index(current_user.id, binding_id)
+
+
+@router.post(
+    "/bindings/{binding_id}/test-github-connection",
+    response_model=GitHubConnectionTestResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Test read-only GitHub access for a Terraform binding",
+)
+async def test_github_terraform_connection(
+    current_user: ActiveUserDep,
+    service: Annotated[GitHubTerraformConnectionService, Depends(_get_github_connection_service)],
+    binding_id: int,
+) -> GitHubConnectionTestResponse:
+    return await service.test_connection(current_user.id, binding_id)
 
 
 @router.post(

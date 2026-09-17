@@ -1,0 +1,288 @@
+"""
+Read-only GitHub API client for GitHub App installations.
+
+Only GET repository metadata/contents and POST installation access tokens.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
+
+from app.integrations.github.auth import (
+    GitHubAppCredentials,
+    InstallationTokenCache,
+    create_app_jwt,
+)
+from app.integrations.github.errors import GitHubError
+from app.integrations.github.paths import parse_repository_identifier
+from app.services.execution.service import scrub_sensitive_data
+
+
+class GitHubClient:
+    """Injectable read-only GitHub REST client."""
+
+    def __init__(
+        self,
+        *,
+        api_base_url: str,
+        credentials: Optional[GitHubAppCredentials],
+        timeout_seconds: float = 30.0,
+        token_cache: Optional[InstallationTokenCache] = None,
+        http_client: Optional[httpx.AsyncClient] = None,
+    ) -> None:
+        self._api_base = api_base_url.rstrip("/")
+        self._credentials = credentials
+        self._timeout = timeout_seconds
+        self._token_cache = token_cache or InstallationTokenCache()
+        self._http_client = http_client
+
+    async def _client(self) -> httpx.AsyncClient:
+        if self._http_client is not None:
+            return self._http_client
+        return httpx.AsyncClient(
+            base_url=self._api_base,
+            timeout=self._timeout,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "CloudNova-Terraform-Source/1.0",
+            },
+        )
+
+    async def close(self) -> None:
+        if self._http_client is not None and not self._http_client.is_closed:
+            await self._http_client.aclose()
+
+    def _require_credentials(self) -> GitHubAppCredentials:
+        if self._credentials is None:
+            raise GitHubError("GitHub App is not configured.", code="github_not_configured")
+        return self._credentials
+
+    async def _installation_token(self, installation_id: int) -> str:
+        cached = self._token_cache.get(installation_id)
+        if cached:
+            return cached
+
+        creds = self._require_credentials()
+        app_jwt = create_app_jwt(creds)
+        client = await self._client()
+        url = f"/app/installations/{installation_id}/access_tokens"
+        try:
+            response = await client.post(url, headers={"Authorization": f"Bearer {app_jwt}"})
+        except httpx.HTTPError as exc:
+            raise GitHubError(
+                "GitHub API is unavailable.",
+                code="github_api_unavailable",
+            ) from exc
+
+        if response.status_code == 404:
+            raise GitHubError(
+                "GitHub installation not found.",
+                code="github_installation_not_found",
+                status_code=404,
+            )
+        if response.status_code == 401:
+            raise GitHubError(
+                "GitHub App authentication failed.",
+                code="github_authentication_failed",
+                status_code=401,
+            )
+        if response.status_code == 403:
+            raise GitHubError(
+                "GitHub installation access denied.",
+                code="github_repository_access_denied",
+                status_code=403,
+            )
+        if response.status_code == 429:
+            raise GitHubError(
+                "GitHub API rate limit exceeded.",
+                code="github_rate_limited",
+                status_code=429,
+            )
+        if response.status_code >= 400:
+            raise GitHubError(
+                "GitHub API request failed.",
+                code="github_api_unavailable",
+                status_code=response.status_code,
+            )
+
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+
+        token = payload.get("token")
+        expires_at = payload.get("expires_at")
+        if not token or not expires_at:
+            raise GitHubError("Invalid GitHub token response.", code="github_invalid_response")
+
+        from datetime import datetime, timezone
+
+        if isinstance(expires_at, str):
+            expires_ts = int(
+                datetime.fromisoformat(expires_at.replace("Z", "+00:00")).timestamp()
+            )
+        else:
+            expires_ts = int(expires_at)
+
+        self._token_cache.put(installation_id, str(token), expires_ts)
+        return str(token)
+
+    def _map_http_error(self, response: httpx.Response) -> GitHubError:
+        if response.status_code == 404:
+            return GitHubError(
+                "GitHub resource not found.",
+                code="github_repository_not_found",
+                status_code=404,
+            )
+        if response.status_code == 403:
+            return GitHubError(
+                "GitHub repository access denied.",
+                code="github_repository_access_denied",
+                status_code=403,
+            )
+        if response.status_code == 429:
+            return GitHubError(
+                "GitHub API rate limit exceeded.",
+                code="github_rate_limited",
+                status_code=429,
+            )
+        if response.status_code == 401:
+            return GitHubError(
+                "GitHub authentication failed.",
+                code="github_authentication_failed",
+                status_code=401,
+            )
+        return GitHubError(
+            scrub_sensitive_data(f"GitHub API error (status {response.status_code})."),
+            code="github_api_unavailable",
+            status_code=response.status_code,
+        )
+
+    async def get_repository(self, repository_identifier: str, installation_id: int) -> Dict[str, Any]:
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+
+    async def get_branch_sha(
+        self,
+        repository_identifier: str,
+        branch: str,
+        installation_id: int,
+    ) -> str:
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}/branches/{branch}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code == 404:
+            raise GitHubError(
+                f"Branch '{branch}' not found.",
+                code="github_branch_not_found",
+                status_code=404,
+            )
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+        commit = payload.get("commit") or {}
+        return str(commit.get("sha") or "")
+
+    async def list_tree_blobs(
+        self,
+        repository_identifier: str,
+        tree_sha: str,
+        installation_id: int,
+        *,
+        max_entries: int,
+    ) -> List[Tuple[str, str]]:
+        """Return (path, blob_sha) for blob entries in a recursive tree (bounded)."""
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}/git/trees/{tree_sha}",
+                params={"recursive": "1"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise GitHubError("Invalid GitHub API response.", code="github_invalid_response") from exc
+
+        if payload.get("truncated"):
+            raise GitHubError(
+                "Repository tree exceeds traversal limits.",
+                code="github_api_unavailable",
+            )
+
+        entries: List[Tuple[str, str]] = []
+        for item in payload.get("tree") or []:
+            if item.get("type") != "blob":
+                continue
+            path = str(item.get("path") or "")
+            sha = str(item.get("sha") or "")
+            if path and sha:
+                entries.append((path, sha))
+            if len(entries) >= max_entries:
+                raise GitHubError(
+                    "Terraform source file limit exceeded.",
+                    code="github_api_unavailable",
+                )
+        return entries
+
+    async def get_blob_text(
+        self,
+        repository_identifier: str,
+        blob_sha: str,
+        installation_id: int,
+        *,
+        max_bytes: int,
+    ) -> str:
+        owner, repo = parse_repository_identifier(repository_identifier)
+        token = await self._installation_token(installation_id)
+        client = await self._client()
+        try:
+            response = await client.get(
+                f"/repos/{owner}/{repo}/git/blobs/{blob_sha}",
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Accept": "application/vnd.github.raw",
+                },
+            )
+        except httpx.HTTPError as exc:
+            raise GitHubError("GitHub API is unavailable.", code="github_api_unavailable") from exc
+        if response.status_code >= 400:
+            raise self._map_http_error(response)
+        content = response.content
+        if len(content) > max_bytes:
+            raise GitHubError(
+                "Terraform source file exceeds size limit.",
+                code="github_api_unavailable",
+            )
+        return content.decode("utf-8")

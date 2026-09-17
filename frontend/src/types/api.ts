@@ -464,6 +464,7 @@ export interface TerraformBindingCreate {
   aws_account_id: number
   name: string
   repository_identifier?: string | null
+  github_installation_id?: number | null
   default_branch?: string
   terraform_root_path?: string
   state_backend_type?: TerraformStateBackendType
@@ -483,6 +484,7 @@ export interface TerraformBindingResponse {
   name: string
   is_enabled: boolean
   repository_identifier: string | null
+  github_installation_id: number | null
   default_branch: string
   terraform_root_path: string
   state_backend_type: TerraformStateBackendType
@@ -501,6 +503,17 @@ export interface TerraformBindingResponse {
 export interface TerraformBindingListResponse {
   bindings: TerraformBindingResponse[]
   total: number
+}
+
+export interface GitHubConnectionTestResponse {
+  accessible: boolean
+  repository_identifier?: string | null
+  default_branch: string
+  terraform_root_path: string
+  installation_id?: number | null
+  file_count: number
+  reason_code?: string | null
+  message?: string | null
 }
 
 export interface TerraformIndexRefreshResponse {

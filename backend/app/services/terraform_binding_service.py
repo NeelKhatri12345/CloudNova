@@ -19,6 +19,7 @@ from app.schemas.terraform import (
     TerraformBindingUpdate,
 )
 from app.services.audit_service import AuditService
+from app.services.terraform.source_resolver import binding_uses_github_source
 
 
 class TerraformBindingService:
@@ -54,7 +55,7 @@ class TerraformBindingService:
     @staticmethod
     def _to_response(binding: TerraformBinding) -> TerraformBindingResponse:
         return TerraformBindingResponse.model_validate(binding).model_copy(
-            update={"github_connected": False},
+            update={"github_connected": binding_uses_github_source(binding)},
         )
 
     async def create_binding(

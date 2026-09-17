@@ -17,6 +17,10 @@ from app.models.terraform_binding import TerraformBinding
 class TerraformSourceError(Exception):
     """Raised when Terraform source configuration cannot be read."""
 
+    def __init__(self, message: str, *, code: Optional[str] = None) -> None:
+        super().__init__(message)
+        self.code = code
+
 
 @dataclass(frozen=True)
 class TerraformSourceFile:
@@ -26,12 +30,25 @@ class TerraformSourceFile:
     content: str
 
 
+_LOCK_BASENAME = ".terraform.lock.hcl"
+
+
 class TerraformSourceProvider(ABC):
     """Load Terraform configuration sources for a binding."""
 
     @abstractmethod
+    async def load_terraform_root_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
+        """Return .tf files and .terraform.lock.hcl under the binding Terraform root."""
+
     async def load_tf_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
         """Return .tf files available for the binding."""
+        files = await self.load_terraform_root_files(binding)
+        tf_files = [f for f in files if f.relative_path.endswith(".tf")]
+        if not tf_files:
+            raise TerraformSourceError(
+                f"No .tf files found under Terraform source root for binding '{binding.name}'."
+            )
+        return tf_files
 
 
 class LocalFilesystemTerraformSourceProvider(TerraformSourceProvider):
@@ -57,11 +74,11 @@ class LocalFilesystemTerraformSourceProvider(TerraformSourceProvider):
             )
         return root
 
-    async def load_tf_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
+    async def load_terraform_root_files(self, binding: TerraformBinding) -> List[TerraformSourceFile]:
         root = self._resolve_root(binding)
         files: List[TerraformSourceFile] = []
         for path in sorted(root.rglob("*.tf")):
-            if not path.is_file():
+            if not path.is_file() or path.is_symlink():
                 continue
             files.append(
                 TerraformSourceFile(
@@ -69,7 +86,15 @@ class LocalFilesystemTerraformSourceProvider(TerraformSourceProvider):
                     content=path.read_text(encoding="utf-8"),
                 )
             )
-        if not files:
+        lock_path = root / _LOCK_BASENAME
+        if lock_path.is_file() and not lock_path.is_symlink():
+            files.append(
+                TerraformSourceFile(
+                    relative_path=_LOCK_BASENAME,
+                    content=lock_path.read_text(encoding="utf-8"),
+                )
+            )
+        if not any(f.relative_path.endswith(".tf") for f in files):
             raise TerraformSourceError(
                 f"No .tf files found under Terraform source root for binding '{binding.name}'."
             )

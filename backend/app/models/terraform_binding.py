@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, Enum, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import BaseModel
@@ -37,8 +37,8 @@ class TerraformBinding(BaseModel):
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
-    # Future GitHub linkage — identifier only, no credentials in this phase.
     repository_identifier: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    github_installation_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     default_branch: Mapped[str] = mapped_column(
         String(128), server_default="main", nullable=False,
     )

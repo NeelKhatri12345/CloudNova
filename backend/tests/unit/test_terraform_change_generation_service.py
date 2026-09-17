@@ -21,7 +21,7 @@ class _StaticSourceProvider(TerraformSourceProvider):
     def __init__(self, files: list[TerraformSourceFile]) -> None:
         self._files = files
 
-    async def load_tf_files(self, binding) -> list[TerraformSourceFile]:
+    async def load_terraform_root_files(self, binding) -> list[TerraformSourceFile]:
         return self._files
 
 
@@ -51,7 +51,7 @@ def service():
             content=(_HCL / "volume_gp2.tf").read_text(encoding="utf-8"),
         )
     ])
-    svc = TerraformChangeGenerationService(session, source_provider=provider)
+    svc = TerraformChangeGenerationService(session, source_provider=provider)  # override
     svc.management_service = MagicMock()
     svc.binding_repo = MagicMock()
     return svc

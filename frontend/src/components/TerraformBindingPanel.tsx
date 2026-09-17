@@ -3,6 +3,7 @@ import {
   useTerraformBindings,
   useCreateTerraformBinding,
   useRefreshTerraformBinding,
+  useTestGitHubTerraformConnection,
 } from '@hooks/index'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { Badge, Button, Input, AlertBanner } from '@components/ui'
@@ -15,9 +16,11 @@ const TerraformBindingPanel: React.FC<TerraformBindingPanelProps> = ({ accountId
   const { data, isLoading } = useTerraformBindings(accountId)
   const createMutation = useCreateTerraformBinding(accountId)
   const refreshMutation = useRefreshTerraformBinding(accountId)
+  const githubTestMutation = useTestGitHubTerraformConnection(accountId)
 
   const [name, setName] = useState('primary')
   const [repositoryId, setRepositoryId] = useState('')
+  const [githubInstallationId, setGithubInstallationId] = useState('')
   const [rootPath, setRootPath] = useState('')
   const [bucket, setBucket] = useState('')
   const [stateKey, setStateKey] = useState('')
@@ -37,15 +40,33 @@ const TerraformBindingPanel: React.FC<TerraformBindingPanelProps> = ({ accountId
         aws_account_id: accountId,
         name: name.trim(),
         repository_identifier: repositoryId.trim() || undefined,
+        github_installation_id: githubInstallationId.trim()
+          ? Number(githubInstallationId.trim())
+          : undefined,
         terraform_root_path: rootPath.trim(),
         state_s3_bucket: bucket.trim() || undefined,
         state_s3_key: stateKey.trim() || undefined,
         state_s3_region: stateRegion.trim() || undefined,
         workspace_name: workspace.trim() || undefined,
       })
-      setSuccess('Terraform binding saved. GitHub is not connected in this phase — repository identifier is metadata only.')
+      setSuccess('Terraform binding saved.')
     } catch (err) {
       setError(getApiErrorMessage(err, 'Failed to save Terraform binding.'))
+    }
+  }
+
+  const handleTestGitHub = async (bindingId: number) => {
+    setError(null)
+    setSuccess(null)
+    try {
+      const result = await githubTestMutation.mutateAsync(bindingId)
+      if (result.accessible) {
+        setSuccess(`GitHub read access OK — ${result.file_count} .tf file(s) under terraform root.`)
+      } else {
+        setError(result.message || result.reason_code || 'GitHub connection test failed.')
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'GitHub connection test failed.'))
     }
   }
 
@@ -66,10 +87,12 @@ const TerraformBindingPanel: React.FC<TerraformBindingPanelProps> = ({ accountId
         <div>
           <p className="text-xs font-semibold text-[var(--cn-text-secondary)]">Terraform / IaC</p>
           <p className="text-[10px] text-[var(--cn-text-muted)] mt-0.5">
-            Configure state binding for management detection. GitHub authorization is not available yet.
+            Configure state binding and optional read-only GitHub Terraform source (App installation).
           </p>
         </div>
-        <Badge variant="neutral">NOT CONNECTED</Badge>
+        <Badge variant={bindings.some(b => b.github_connected) ? 'success' : 'neutral'}>
+          {bindings.some(b => b.github_connected) ? 'GITHUB CONFIGURED' : 'GITHUB NOT CONFIGURED'}
+        </Badge>
       </div>
 
       {error && (
@@ -100,7 +123,10 @@ const TerraformBindingPanel: React.FC<TerraformBindingPanelProps> = ({ accountId
               </div>
               {binding.repository_identifier && (
                 <p className="text-[var(--cn-text-muted)] font-mono break-all">
-                  Repo: {binding.repository_identifier} (metadata only)
+                  Repo: {binding.repository_identifier}
+                  {binding.github_installation_id
+                    ? ` · installation ${binding.github_installation_id}`
+                    : ''}
                 </p>
               )}
               {binding.state_s3_bucket && (
@@ -115,15 +141,28 @@ const TerraformBindingPanel: React.FC<TerraformBindingPanelProps> = ({ accountId
               {binding.index_error && (
                 <p className="text-red-400">{binding.index_error}</p>
               )}
-              <Button
-                variant="outline"
-                size="sm"
-                loading={refreshMutation.isPending && refreshMutation.variables === binding.id}
-                disabled={!binding.is_enabled || refreshMutation.isPending}
-                onClick={() => handleRefresh(binding.id)}
-              >
-                Refresh State Index
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {binding.github_connected && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={githubTestMutation.isPending && githubTestMutation.variables === binding.id}
+                    disabled={!binding.is_enabled || githubTestMutation.isPending}
+                    onClick={() => handleTestGitHub(binding.id)}
+                  >
+                    Test GitHub Access
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={refreshMutation.isPending && refreshMutation.variables === binding.id}
+                  disabled={!binding.is_enabled || refreshMutation.isPending}
+                  onClick={() => handleRefresh(binding.id)}
+                >
+                  Refresh State Index
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -142,6 +181,14 @@ const TerraformBindingPanel: React.FC<TerraformBindingPanelProps> = ({ accountId
             placeholder="org/infrastructure"
             value={repositoryId}
             onChange={e => setRepositoryId(e.target.value)}
+            disabled={createMutation.isPending}
+          />
+          <Input
+            id={`tf-github-install-${accountId}`}
+            label="GitHub App installation ID (optional)"
+            placeholder="12345678"
+            value={githubInstallationId}
+            onChange={e => setGithubInstallationId(e.target.value)}
             disabled={createMutation.isPending}
           />
           <Input

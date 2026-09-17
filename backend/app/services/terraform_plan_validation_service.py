@@ -26,6 +26,7 @@ from app.services.terraform.plan_workspace import (
 )
 from app.services.terraform.terraform_aws_env import build_terraform_aws_env
 from app.services.terraform.terraform_cli import TerraformCliRunner
+from app.services.terraform.source_resolver import resolve_terraform_source_provider
 from app.services.terraform_change_generation_service import TerraformChangeGenerationService
 
 _PLAN_FILENAME = "cloudnova.tfplan"
@@ -169,7 +170,11 @@ class TerraformPlanValidationService:
             )
 
         try:
-            source_files = await self.change_service.source_provider.load_tf_files(binding)
+            provider = (
+                self.change_service._source_provider_override
+                or resolve_terraform_source_provider(binding)
+            )
+            source_files = await provider.load_tf_files(binding)
         except Exception:
             return self._result(
                 success=False,

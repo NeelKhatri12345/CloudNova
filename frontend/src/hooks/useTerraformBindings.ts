@@ -5,6 +5,7 @@ import type {
   TerraformBindingListResponse,
   TerraformBindingResponse,
   TerraformIndexRefreshResponse,
+  GitHubConnectionTestResponse,
 } from '@/types/api'
 
 export const TERRAFORM_BINDINGS_KEY = 'terraform-bindings'
@@ -26,6 +27,19 @@ export function useCreateTerraformBinding(accountId: number) {
   return useMutation<TerraformBindingResponse, Error, TerraformBindingCreate>({
     mutationFn: (body) =>
       apiClient.post<TerraformBindingResponse>('/api/v1/terraform/bindings', body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [TERRAFORM_BINDINGS_KEY, accountId] })
+    },
+  })
+}
+
+export function useTestGitHubTerraformConnection(accountId: number) {
+  const queryClient = useQueryClient()
+  return useMutation<GitHubConnectionTestResponse, Error, number>({
+    mutationFn: (bindingId) =>
+      apiClient.post<GitHubConnectionTestResponse>(
+        `/api/v1/terraform/bindings/${bindingId}/test-github-connection`,
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [TERRAFORM_BINDINGS_KEY, accountId] })
     },
