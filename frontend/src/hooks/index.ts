@@ -19,4 +19,10 @@ export {
 } from './useApprovals'
 export { useAuditLogs } from './useAuditLogs'
 export { useSavingsMeasurements, SAVINGS_MEASUREMENTS_KEY } from './useSavingsMeasurements'
+export {
+  useTerraformBindings,
+  useCreateTerraformBinding,
+  useRefreshTerraformBinding,
+  TERRAFORM_BINDINGS_KEY,
+} from './useTerraformBindings'
 

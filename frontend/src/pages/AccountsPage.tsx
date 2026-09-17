@@ -22,6 +22,7 @@ import {
 } from '@components/ui'
 import { getDefaultAwsRegion } from '@/utils/userPreferences'
 import { getApiErrorMessage, getAwsSyncErrorMessage, formatSyncErrors } from '@/utils/apiError'
+import TerraformBindingPanel from '@components/TerraformBindingPanel'
 
 const AccountsPage: React.FC = () => {
   const queryClient = useQueryClient()
@@ -341,6 +342,8 @@ const AccountsPage: React.FC = () => {
                       <Badge variant="neutral">{account.default_region.toUpperCase()}</Badge>
                     </div>
                   </div>
+
+                  <TerraformBindingPanel accountId={account.id} />
 
                   {/* Action bar: Sync buttons on left, Disconnect on right */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--cn-border)]">

@@ -1,0 +1,29 @@
+{
+  "version": 4,
+  "terraform_version": "1.5.7",
+  "serial": 12,
+  "lineage": "abc-123",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "aws_ebs_volume",
+      "name": "database",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "module": "module.storage",
+      "instances": [
+        {
+          "schema_version": 1,
+          "attributes": {
+            "id": "vol-0abc123",
+            "size": 100,
+            "type": "gp2",
+            "availability_zone": "us-east-1a",
+            "password": "super-secret-should-never-persist"
+          },
+          "sensitive_attributes": [["password"]]
+        }
+      ]
+    }
+  ]
+}

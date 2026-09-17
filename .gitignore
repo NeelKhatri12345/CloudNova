@@ -89,3 +89,4 @@ Thumbs.db
 *.tfstate
 *.tfstate.*
 .terraform.lock.hcl
+backend/tests/fixtures/terraform/cli_integration/.plugin-cache/

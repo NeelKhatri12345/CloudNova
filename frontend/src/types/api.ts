@@ -453,5 +453,136 @@ export interface SavingsMeasurementListResponse {
   total: number
 }
 
+export type TerraformStateBackendType = 's3'
+export type TerraformManagementStatus =
+  | 'terraform_managed'
+  | 'terraform_unmanaged'
+  | 'unknown'
+export type TerraformIndexStatus = 'idle' | 'refreshing' | 'succeeded' | 'failed'
+
+export interface TerraformBindingCreate {
+  aws_account_id: number
+  name: string
+  repository_identifier?: string | null
+  default_branch?: string
+  terraform_root_path?: string
+  state_backend_type?: TerraformStateBackendType
+  state_s3_bucket?: string | null
+  state_s3_key?: string | null
+  state_s3_region?: string | null
+  state_role_arn?: string | null
+  workspace_name?: string | null
+  is_enabled?: boolean
+}
+
+export interface TerraformBindingResponse {
+  id: number
+  created_at: string
+  updated_at: string
+  aws_account_id: number
+  name: string
+  is_enabled: boolean
+  repository_identifier: string | null
+  default_branch: string
+  terraform_root_path: string
+  state_backend_type: TerraformStateBackendType
+  state_s3_bucket: string | null
+  state_s3_key: string | null
+  state_s3_region: string | null
+  state_role_arn: string | null
+  workspace_name: string | null
+  index_status: TerraformIndexStatus
+  last_indexed_at: string | null
+  index_error: string | null
+  indexed_resource_count: number
+  github_connected: boolean
+}
+
+export interface TerraformBindingListResponse {
+  bindings: TerraformBindingResponse[]
+  total: number
+}
+
+export interface TerraformIndexRefreshResponse {
+  binding_id: number
+  index_status: TerraformIndexStatus
+  indexed_resource_count: number
+  last_indexed_at: string | null
+  index_error: string | null
+}
+
+export interface TerraformChangeGenerationRequest {
+  aws_account_id: number
+  resource_id: string
+  resource_type: string
+  rule_id?: string
+}
+
+export interface TerraformChangeResult {
+  success: boolean
+  rule_id: string
+  aws_resource_id: string
+  resource_type: string
+  change_type?: string | null
+  changed_attributes: string[]
+  original_value?: string | null
+  proposed_value?: string | null
+  unified_diff?: string | null
+  reason?: string | null
+  terraform_address?: string | null
+  terraform_resource_type?: string | null
+  binding_id?: number | null
+  repository_identifier?: string | null
+  source_file_path?: string | null
+  generated_at: string
+}
+
+export interface TerraformPlanValidationRequest {
+  aws_account_id: number
+  resource_id: string
+  resource_type: string
+  rule_id?: string
+}
+
+export interface TerraformPlanValidationResult {
+  success: boolean
+  safe: boolean
+  status: string
+  rule_id: string
+  aws_resource_id: string
+  resource_type: string
+  reason_code?: string | null
+  message?: string | null
+  terraform_address?: string | null
+  terraform_resource_type?: string | null
+  binding_id?: number | null
+  source_file_path?: string | null
+  expected_change?: Record<string, string> | null
+  observed_action?: string[] | null
+  changed_attributes: string[]
+  rejected_changes: string[]
+  terraform_version?: string | null
+  init_succeeded: boolean
+  plan_succeeded: boolean
+  validation_succeeded: boolean
+  generated_at: string
+  duration_ms?: number | null
+}
+
+export interface TerraformManagementStatusResponse {
+  aws_account_id: number
+  resource_id: string
+  resource_type: string
+  management_status: TerraformManagementStatus
+  reason?: string | null
+  terraform_binding_id?: number | null
+  terraform_address?: string | null
+  terraform_resource_type?: string | null
+  repository_identifier?: string | null
+  workspace_name?: string | null
+  matches: Record<string, unknown>[]
+  details: Record<string, unknown>
+}
+
 
 

@@ -185,6 +185,37 @@ class BaseConfig(BaseSettings):
         description="Days after execution before observation window starts (CE reporting lag)",
     )
 
+    # Terraform/IaC (local source for change-generation preview; no GitHub in Phase 2A)
+    TERRAFORM_LOCAL_SOURCE_BASE: Optional[str] = Field(
+        default=None,
+        description=(
+            "Optional local filesystem root for Terraform source files. "
+            "Binding terraform_root_path is appended. Not used for GitHub repos yet."
+        ),
+    )
+    TERRAFORM_BINARY_PATH: str = Field(
+        default="terraform",
+        description="Terraform CLI executable name or path (not downloaded at runtime).",
+    )
+    TERRAFORM_INIT_TIMEOUT_SECONDS: int = Field(
+        default=120,
+        ge=10,
+        le=3600,
+        description="Timeout for terraform init in isolated plan workspaces.",
+    )
+    TERRAFORM_PLAN_TIMEOUT_SECONDS: int = Field(
+        default=300,
+        ge=10,
+        le=3600,
+        description="Timeout for terraform plan in isolated plan workspaces.",
+    )
+    TERRAFORM_SHOW_TIMEOUT_SECONDS: int = Field(
+        default=120,
+        ge=10,
+        le=3600,
+        description="Timeout for terraform show -json on plan files.",
+    )
+
     # External Services
     EMAIL_BACKEND: str = Field(default="console", description="Email backend type")
     EMAIL_HOST: Optional[str] = Field(default=None, description="SMTP host")

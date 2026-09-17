@@ -1,0 +1,188 @@
+"""
+Terraform/IaC foundation API (read-only detection and binding configuration).
+"""
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth_deps import ActiveUserDep, get_current_active_user
+from app.core.dependencies import get_db_session
+from app.schemas.terraform import (
+    TerraformBindingCreate,
+    TerraformBindingListResponse,
+    TerraformBindingResponse,
+    TerraformBindingUpdate,
+    TerraformChangeGenerationRequest,
+    TerraformChangeResult,
+    TerraformIndexRefreshResponse,
+    TerraformManagementStatusResponse,
+    TerraformPlanValidationRequest,
+    TerraformPlanValidationResult,
+)
+from app.services.terraform_binding_service import TerraformBindingService
+from app.services.terraform_change_generation_service import TerraformChangeGenerationService
+from app.services.terraform_management_service import TerraformManagementService
+from app.services.terraform_plan_validation_service import TerraformPlanValidationService
+
+router = APIRouter(
+    prefix="/terraform",
+    tags=["Terraform"],
+    dependencies=[Depends(get_current_active_user)],
+)
+
+
+async def _get_binding_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> TerraformBindingService:
+    return TerraformBindingService(session)
+
+
+async def _get_management_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> TerraformManagementService:
+    return TerraformManagementService(session)
+
+
+async def _get_change_generation_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> TerraformChangeGenerationService:
+    return TerraformChangeGenerationService(session)
+
+
+async def _get_plan_validation_service(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> TerraformPlanValidationService:
+    return TerraformPlanValidationService(session)
+
+
+@router.post(
+    "/bindings",
+    response_model=TerraformBindingResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create Terraform binding for an AWS account",
+)
+async def create_terraform_binding(
+    current_user: ActiveUserDep,
+    body: TerraformBindingCreate,
+    service: Annotated[TerraformBindingService, Depends(_get_binding_service)],
+) -> TerraformBindingResponse:
+    return await service.create_binding(current_user.id, body)
+
+
+@router.get(
+    "/bindings",
+    response_model=TerraformBindingListResponse,
+    status_code=status.HTTP_200_OK,
+    summary="List Terraform bindings for an AWS account",
+)
+async def list_terraform_bindings(
+    current_user: ActiveUserDep,
+    service: Annotated[TerraformBindingService, Depends(_get_binding_service)],
+    account_id: Annotated[int, Query(ge=1, description="Database ID of the AWS account.")],
+) -> TerraformBindingListResponse:
+    return await service.list_bindings(current_user.id, account_id)
+
+
+@router.get(
+    "/bindings/{binding_id}",
+    response_model=TerraformBindingResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get one Terraform binding",
+)
+async def get_terraform_binding(
+    current_user: ActiveUserDep,
+    service: Annotated[TerraformBindingService, Depends(_get_binding_service)],
+    binding_id: int,
+) -> TerraformBindingResponse:
+    return await service.get_binding(current_user.id, binding_id)
+
+
+@router.patch(
+    "/bindings/{binding_id}",
+    response_model=TerraformBindingResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Update Terraform binding",
+)
+async def update_terraform_binding(
+    current_user: ActiveUserDep,
+    service: Annotated[TerraformBindingService, Depends(_get_binding_service)],
+    binding_id: int,
+    body: TerraformBindingUpdate,
+) -> TerraformBindingResponse:
+    return await service.update_binding(current_user.id, binding_id, body)
+
+
+@router.post(
+    "/bindings/{binding_id}/refresh",
+    response_model=TerraformIndexRefreshResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Refresh sanitized Terraform resource index from state",
+)
+async def refresh_terraform_binding_index(
+    current_user: ActiveUserDep,
+    service: Annotated[TerraformManagementService, Depends(_get_management_service)],
+    binding_id: int,
+) -> TerraformIndexRefreshResponse:
+    return await service.refresh_binding_index(current_user.id, binding_id)
+
+
+@router.post(
+    "/change-generation",
+    response_model=TerraformChangeResult,
+    status_code=status.HTTP_200_OK,
+    summary="Generate Terraform source change preview",
+    description=(
+        "Generate a minimal Terraform configuration change for a Terraform-managed "
+        "resource. Phase 2A supports ebs_gp2_to_gp3 only. Does not run plan/apply "
+        "or modify AWS/GitHub."
+    ),
+)
+async def generate_terraform_change(
+    current_user: ActiveUserDep,
+    body: TerraformChangeGenerationRequest,
+    service: Annotated[TerraformChangeGenerationService, Depends(_get_change_generation_service)],
+) -> TerraformChangeResult:
+    return await service.generate_change(current_user.id, body)
+
+
+@router.post(
+    "/plan-validation",
+    response_model=TerraformPlanValidationResult,
+    status_code=status.HTTP_200_OK,
+    summary="Run Terraform plan and validate safety",
+    description=(
+        "Phase 2B: generate ebs_gp2_to_gp3 change in an isolated temporary workspace, "
+        "run terraform init/plan/show (no apply), and validate plan JSON safety. "
+        "Does not mutate AWS, GitHub, customer source, or Terraform state."
+    ),
+)
+async def validate_terraform_plan(
+    current_user: ActiveUserDep,
+    body: TerraformPlanValidationRequest,
+    service: Annotated[TerraformPlanValidationService, Depends(_get_plan_validation_service)],
+) -> TerraformPlanValidationResult:
+    return await service.validate_plan(current_user.id, body)
+
+
+@router.get(
+    "/management-status",
+    response_model=TerraformManagementStatusResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get Terraform management status for an AWS resource",
+)
+async def get_terraform_management_status(
+    current_user: ActiveUserDep,
+    service: Annotated[TerraformManagementService, Depends(_get_management_service)],
+    account_id: Annotated[int, Query(ge=1, description="Database ID of the AWS account.")],
+    resource_id: Annotated[str, Query(min_length=1, max_length=512)],
+    resource_type: Annotated[str, Query(min_length=1, max_length=128)],
+) -> TerraformManagementStatusResponse:
+    return await service.get_management_status(
+        current_user.id,
+        account_id,
+        resource_id,
+        resource_type,
+    )

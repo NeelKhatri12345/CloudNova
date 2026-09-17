@@ -51,6 +51,29 @@ class SavingsMeasurementBasis(str, enum.Enum):
     NOT_APPLICABLE = "not_applicable"
 
 
+class TerraformStateBackendType(str, enum.Enum):
+    """Supported Terraform state backend types."""
+
+    S3 = "s3"
+
+
+class TerraformManagementStatus(str, enum.Enum):
+    """Whether an AWS resource is managed by configured Terraform state."""
+
+    TERRAFORM_MANAGED = "terraform_managed"
+    TERRAFORM_UNMANAGED = "terraform_unmanaged"
+    UNKNOWN = "unknown"
+
+
+class TerraformIndexStatus(str, enum.Enum):
+    """Result of the last Terraform state index refresh."""
+
+    IDLE = "idle"
+    REFRESHING = "refreshing"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
 class AuditAction(str, enum.Enum):
     """Actions recorded in the audit log."""
 
@@ -60,4 +83,8 @@ class AuditAction(str, enum.Enum):
     EXECUTE_START = "execute_start"
     EXECUTE_SUCCESS = "execute_success"
     EXECUTE_FAILURE = "execute_failure"
+    TERRAFORM_BINDING_CREATED = "terraform_binding_created"
+    TERRAFORM_BINDING_UPDATED = "terraform_binding_updated"
+    TERRAFORM_BINDING_DISABLED = "terraform_binding_disabled"
+    TERRAFORM_STATE_INDEX_REFRESHED = "terraform_state_index_refreshed"
 

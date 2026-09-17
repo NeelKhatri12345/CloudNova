@@ -272,6 +272,30 @@ Configurable settings (see `app/core/config.py`):
 - `SAVINGS_MIN_OBSERVATION_DAYS` — minimum distinct days with CE data required
 - `SAVINGS_CE_DELAY_DAYS` — buffer after execution before observation starts
 
+## Terraform state read (read-only, optional)
+
+CloudNova can index **sanitized** Terraform resource mappings from a customer-owned S3
+state backend. This phase is read-only — CloudNova never writes, deletes, or locks
+Terraform state.
+
+Grant these permissions on the **state bucket** (and optionally a dedicated
+cross-account `state_role_arn` if state lives outside the connected AWS account):
+
+| IAM action | Purpose | Required / Optional |
+|------------|---------|---------------------|
+| `s3:GetObject` | Read Terraform state object | **Required** for S3 state indexing |
+| `s3:ListBucket` | Validate bucket access (optional diagnostics) | Optional |
+
+**Do not** grant `s3:PutObject`, `s3:DeleteObject`, or DynamoDB lock-table write
+permissions to CloudNova for Terraform state.
+
+If state is in a different AWS account, configure `state_role_arn` on the Terraform
+binding and grant that role read-only access to the state bucket. CloudNova falls
+back to the connected account `role_arn` when `state_role_arn` is not set.
+
+CloudNova stores only non-sensitive mapping metadata (Terraform address, AWS resource
+ID, resource type). Full state contents are never persisted or returned via API.
+
 ## Execution verification (read-only)
 
 Post-execution verification confirms that approved mutations reached their intended
