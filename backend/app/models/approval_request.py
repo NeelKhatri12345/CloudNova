@@ -49,7 +49,12 @@ class ApprovalRequest(BaseModel):
         nullable=False,
     )
     execution_mode: Mapped[ApprovalExecutionMode] = mapped_column(
-        Enum(ApprovalExecutionMode, name="approval_execution_mode", native_enum=False),
+        Enum(
+            ApprovalExecutionMode,
+            name="approval_execution_mode",
+            native_enum=False,
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
         default=ApprovalExecutionMode.DIRECT_AWS,
         server_default=ApprovalExecutionMode.DIRECT_AWS.value,
         nullable=False,

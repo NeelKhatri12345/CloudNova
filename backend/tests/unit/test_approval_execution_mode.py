@@ -8,7 +8,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
+from app.models.approval_request import ApprovalRequest
 from app.models.enums import ApprovalExecutionMode, ApprovalStatus, IacRemediationRunStatus
+from app.schemas.approval import ApprovalRequestResponse
 from app.schemas.iac_remediation import IacRemediationRunCreateRequest, IacRemediationRunResponse
 from app.services.approval_service import ApprovalService, execute_approval_request_background
 
@@ -81,6 +83,38 @@ def _make_service(*, req=None):
 
     svc._get_request_owned_by = AsyncMock(side_effect=_owned_req)
     return svc, req
+
+
+def _execution_mode_type_processors():
+    from sqlalchemy.dialects import postgresql
+
+    col_type = ApprovalRequest.__table__.c.execution_mode.type
+    dialect = postgresql.dialect()
+    return col_type.result_processor(dialect, None), col_type.bind_processor(dialect)
+
+
+def test_execution_mode_column_loads_existing_direct_aws_row():
+    """Regression: VARCHAR 'direct_aws' from migration 0015 must map to DIRECT_AWS."""
+    result_processor, _ = _execution_mode_type_processors()
+    assert result_processor("direct_aws") == ApprovalExecutionMode.DIRECT_AWS
+    assert result_processor("terraform_iac") == ApprovalExecutionMode.TERRAFORM_IAC
+
+
+def test_execution_mode_column_persists_lowercase_values():
+    _, bind_processor = _execution_mode_type_processors()
+    assert bind_processor(ApprovalExecutionMode.DIRECT_AWS) == "direct_aws"
+    assert bind_processor(ApprovalExecutionMode.TERRAFORM_IAC) == "terraform_iac"
+
+
+def test_api_response_serializes_execution_mode_values():
+    req = _make_req(execution_mode=ApprovalExecutionMode.TERRAFORM_IAC)
+    payload = {
+        name: getattr(req, name)
+        for name in ApprovalRequestResponse.model_fields
+        if name not in ("iac_remediation_run", "requester", "approver")
+    }
+    resp = ApprovalRequestResponse.model_validate(payload)
+    assert resp.model_dump(mode="json")["execution_mode"] == "terraform_iac"
 
 
 @pytest.mark.asyncio

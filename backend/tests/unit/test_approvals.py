@@ -425,6 +425,26 @@ class TestListApprovals:
         statuses = {r["status"] for r in body["requests"]}
         assert statuses == {"pending", "executed", "rejected"}
 
+    def test_list_returns_execution_mode_without_error(self, client):
+        """Regression: list endpoint must serialize direct_aws execution_mode (DB value form)."""
+        req = _make_req(
+            id=1,
+            status=ApprovalStatus.PENDING,
+            execution_mode=ApprovalExecutionMode.DIRECT_AWS,
+        )
+        svc = MagicMock()
+        svc.list_requests = AsyncMock(return_value=[req])
+
+        async def _to_resp(r):
+            return _response_from_req(r)
+
+        svc.to_response = AsyncMock(side_effect=_to_resp)
+        app.dependency_overrides[get_approval_service] = lambda: svc
+
+        resp = client.get(f"{_API}?account_id=42")
+        assert resp.status_code == 200
+        assert resp.json()["requests"][0]["execution_mode"] == "direct_aws"
+
     def test_missing_account_id_returns_422(self, client):
         resp = client.get(_API)
         assert resp.status_code == 422
