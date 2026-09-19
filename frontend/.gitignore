@@ -21,6 +21,9 @@ dist-ssr
 .env.production.local
 .env.development.local
 
+# Vite dev-server internal cache files (auto-generated, never commit)
+*.timestamp-*.mjs
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
