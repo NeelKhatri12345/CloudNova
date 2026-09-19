@@ -10,9 +10,10 @@ env/
 ENV/
 .venv/
 
-# Environment variables
+# Environment variables (backend/.env is loaded in Docker at /app/.env)
 .env
 .env.local
+!.env.example
 
 # Database
 *.db

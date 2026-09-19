@@ -14,8 +14,6 @@ if TYPE_CHECKING:
     from app.models.recommendation import Recommendation
     from app.models.user import User
     from app.models.approval_request import ApprovalRequest
-    from app.models.terraform_binding import TerraformBinding
-
 
 class AWSAccount(BaseModel):
     __tablename__ = "aws_accounts"
@@ -54,11 +52,6 @@ class AWSAccount(BaseModel):
     )
     cloud_resources: Mapped[List["CloudResource"]] = relationship(
         "CloudResource",
-        back_populates="aws_account",
-        cascade="all, delete-orphan",
-    )
-    terraform_bindings: Mapped[List["TerraformBinding"]] = relationship(
-        "TerraformBinding",
         back_populates="aws_account",
         cascade="all, delete-orphan",
     )

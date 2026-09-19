@@ -45,6 +45,13 @@ class ResourceType(str, Enum):
     KMS_KEY = "kms:key"
     # Storage
     S3_BUCKET = "s3:bucket"
+    EBS_SNAPSHOT = "ebs:snapshot"
+    # Container Registry
+    ECR_REPOSITORY = "ecr:repository"
+    # Observability
+    CLOUDWATCH_LOG_GROUP = "logs:log-group"
+    # Search / Analytics
+    OPENSEARCH_DOMAIN = "opensearch:domain"
 
 
 # ---------------------------------------------------------------------------
@@ -89,6 +96,13 @@ RESOURCE_TYPE_SERVICE_MAP: Dict[str, str] = {
     ResourceType.LOAD_BALANCER.value:           "networking",
     # Storage
     ResourceType.S3_BUCKET.value:               "s3",
+    ResourceType.EBS_SNAPSHOT.value:            "ebs",
+    # Container Registry
+    ResourceType.ECR_REPOSITORY.value:          "ecr",
+    # Observability
+    ResourceType.CLOUDWATCH_LOG_GROUP.value:    "cloudwatch",
+    # Search / Analytics
+    ResourceType.OPENSEARCH_DOMAIN.value:       "opensearch",
     # CDN / DNS
     ResourceType.CLOUDFRONT_DISTRIBUTION.value: "cloudfront",
     ResourceType.ROUTE53_HOSTED_ZONE.value:     "route53",
@@ -120,6 +134,10 @@ RESOURCE_TYPE_CATEGORY_MAP: Dict[str, str] = {
     ResourceType.NAT_GATEWAY.value:             "networking",
     ResourceType.LOAD_BALANCER.value:           "networking",
     ResourceType.S3_BUCKET.value:               "storage",
+    ResourceType.EBS_SNAPSHOT.value:            "storage",
+    ResourceType.ECR_REPOSITORY.value:          "container",
+    ResourceType.CLOUDWATCH_LOG_GROUP.value:    "observability",
+    ResourceType.OPENSEARCH_DOMAIN.value:       "analytics",
     ResourceType.CLOUDFRONT_DISTRIBUTION.value: "cdn",
     ResourceType.ROUTE53_HOSTED_ZONE.value:     "dns",
     ResourceType.SECRETS_MANAGER_SECRET.value:  "security",
@@ -157,6 +175,10 @@ RESOURCE_TYPE_BILLABLE_MAP: Dict[str, bool] = {
     ResourceType.SECRETS_MANAGER_SECRET.value:  True,
     ResourceType.ACM_CERTIFICATE.value:         False,  # Public certs are free
     ResourceType.KMS_KEY.value:                 True,
+    ResourceType.EBS_SNAPSHOT.value:            True,
+    ResourceType.ECR_REPOSITORY.value:          True,
+    ResourceType.CLOUDWATCH_LOG_GROUP.value:    True,
+    ResourceType.OPENSEARCH_DOMAIN.value:       True,
 }
 
 

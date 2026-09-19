@@ -31,13 +31,6 @@ class ApprovalStatus(str, enum.Enum):
     FAILED = "failed"
 
 
-class ApprovalExecutionMode(str, enum.Enum):
-    """How an approved optimization is executed."""
-
-    DIRECT_AWS = "direct_aws"
-    TERRAFORM_IAC = "terraform_iac"
-
-
 class SavingsMeasurementStatus(str, enum.Enum):
     """Lifecycle status for realized savings measurement."""
 
@@ -58,29 +51,6 @@ class SavingsMeasurementBasis(str, enum.Enum):
     NOT_APPLICABLE = "not_applicable"
 
 
-class TerraformStateBackendType(str, enum.Enum):
-    """Supported Terraform state backend types."""
-
-    S3 = "s3"
-
-
-class TerraformManagementStatus(str, enum.Enum):
-    """Whether an AWS resource is managed by configured Terraform state."""
-
-    TERRAFORM_MANAGED = "terraform_managed"
-    TERRAFORM_UNMANAGED = "terraform_unmanaged"
-    UNKNOWN = "unknown"
-
-
-class TerraformIndexStatus(str, enum.Enum):
-    """Result of the last Terraform state index refresh."""
-
-    IDLE = "idle"
-    REFRESHING = "refreshing"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-
-
 class AuditAction(str, enum.Enum):
     """Actions recorded in the audit log."""
 
@@ -90,6 +60,10 @@ class AuditAction(str, enum.Enum):
     EXECUTE_START = "execute_start"
     EXECUTE_SUCCESS = "execute_success"
     EXECUTE_FAILURE = "execute_failure"
+    # REMOVED: Terraform/IaC/GitHub functionality has been removed from CloudNova.
+    # These enum values are retained for backwards compatibility with existing
+    # historical audit log rows in the database.  No active application code path
+    # emits these actions.  Do NOT add new code that references them.
     TERRAFORM_BINDING_CREATED = "terraform_binding_created"
     TERRAFORM_BINDING_UPDATED = "terraform_binding_updated"
     TERRAFORM_BINDING_DISABLED = "terraform_binding_disabled"
@@ -113,18 +87,3 @@ class AuditAction(str, enum.Enum):
     IAC_REMEDIATION_APPLY_FAILED = "iac_remediation_apply_failed"
     IAC_REMEDIATION_APPLY_DISPATCHED = "iac_remediation_apply_dispatched"
     IAC_REMEDIATION_APPLY_DISPATCH_FAILED = "iac_remediation_apply_dispatch_failed"
-
-
-class IacRemediationRunStatus(str, enum.Enum):
-    """Lifecycle status for Terraform/IaC remediation runs."""
-
-    GENERATING = "generating"
-    PR_CREATED = "pr_created"
-    PLAN_RUNNING = "plan_running"
-    PLAN_PASSED = "plan_passed"
-    PLAN_FAILED = "plan_failed"
-    AWAITING_MERGE = "awaiting_merge"
-    APPLYING = "applying"
-    APPLIED = "applied"
-    FAILED = "failed"
-

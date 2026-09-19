@@ -5,6 +5,7 @@ import { apiClient } from '@services/api'
 import { API_TIMEOUT_AWS_SYNC } from '@services/apiTimeouts'
 import type { InventorySyncResponse } from '@/types/api'
 import { getApiErrorMessage, getAwsSyncErrorMessage, formatSyncErrors } from '@/utils/apiError'
+import { timeAgo } from '@/utils/formatDate'
 import {
   Card,
   Button,
@@ -20,6 +21,8 @@ import {
   MetricCard,
   EmptyState,
   AlertBanner,
+  PageHeader,
+  TableSkeleton,
 } from '@components/ui'
 
 const ResourcesPage: React.FC = () => {
@@ -38,7 +41,7 @@ const ResourcesPage: React.FC = () => {
     errorMessage?: string
   } | null>(null)
   const [syncStage, setSyncStage] = useState('Syncing AWS inventory…')
-  const itemsPerPage = 10
+  const itemsPerPage = 15
 
   const connectedAccounts = accountsData?.accounts ?? []
 
@@ -57,11 +60,9 @@ const ResourcesPage: React.FC = () => {
       apiClient.post<InventorySyncResponse>(
         '/api/v1/inventory/sync',
         { account_id: accountId },
-        { timeout: API_TIMEOUT_AWS_SYNC },
+        { timeout: API_TIMEOUT_AWS_SYNC }
       ),
-    onMutate: () => {
-      setSyncFeedback({ loading: true })
-    },
+    onMutate: () => { setSyncFeedback({ loading: true }) },
     onSuccess: (res) => {
       const summary = `Inventory synchronized across ${res.regions_scanned} region${res.regions_scanned !== 1 ? 's' : ''} — ${res.total_resources} resources discovered.`
       const syncErrors = formatSyncErrors(res.errors)
@@ -88,22 +89,15 @@ const ResourcesPage: React.FC = () => {
       setSyncStage('Syncing AWS inventory…')
       return
     }
-
     const stages = [
       { text: 'Discovering regions…', delay: 0 },
       { text: 'Scanning resources…', delay: 1500 },
       { text: 'Saving inventory…', delay: 4000 },
     ]
-
     const timers = stages.map((stage) =>
-      setTimeout(() => {
-        setSyncStage(stage.text)
-      }, stage.delay)
+      setTimeout(() => setSyncStage(stage.text), stage.delay)
     )
-
-    return () => {
-      timers.forEach((t) => clearTimeout(t))
-    }
+    return () => { timers.forEach((t) => clearTimeout(t)) }
   }, [isSyncing])
 
   const triggerSync = () => {
@@ -116,6 +110,7 @@ const ResourcesPage: React.FC = () => {
     return data.services.flatMap((group) => group.resources)
   }, [data])
 
+  // Dynamic service counts — not hardcoded to 4 services
   const serviceCounts = useMemo(() => {
     const counts: Record<string, number> = {}
     allResources.forEach((r) => {
@@ -124,6 +119,13 @@ const ResourcesPage: React.FC = () => {
     })
     return counts
   }, [allResources])
+
+  // Top 4 services by count for the summary strip
+  const topServices = useMemo(() => {
+    return Object.entries(serviceCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+  }, [serviceCounts])
 
   const filterOptions = useMemo(() => {
     const services = new Set<string>()
@@ -153,53 +155,34 @@ const ResourcesPage: React.FC = () => {
     })
   }, [allResources, searchTerm, selectedService, selectedRegion, connectedAccounts, selectedAccountId])
 
-  React.useEffect(() => { setCurrentPage(1) }, [searchTerm, selectedService, selectedRegion, resourceScope, selectedAccountId])
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, selectedService, selectedRegion, resourceScope, selectedAccountId])
 
   const scopeHint =
     resourceScope === 'user'
-      ? 'User-created resources'
+      ? 'User-created'
       : resourceScope === 'default'
-        ? 'AWS default/system resources'
-        : 'All discovered resources'
+        ? 'AWS default / system'
+        : 'All discovered'
 
   const totalItems = filteredResources.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
   const paginatedResources = filteredResources.slice(startIndex, startIndex + itemsPerPage)
 
-  const formatDate = (dateStr: string) => {
-    try { return new Date(dateStr).toLocaleString() } catch { return dateStr }
-  }
-
-  const serviceBadgeVariant = (service: string): 'warning' | 'info' | 'success' | 'error' | 'purple' | 'neutral' => {
+  const serviceBadgeVariant = (
+    service: string
+  ): 'warning' | 'info' | 'success' | 'error' | 'purple' | 'neutral' => {
     const s = service.toLowerCase()
     const map: Record<string, 'warning' | 'info' | 'success' | 'error' | 'purple'> = {
-      // Compute — orange/warning
-      ec2: 'warning',
-      ebs: 'warning',
-      lambda: 'error',
-      ecs: 'warning',
-      eks: 'warning',
-      // Database — blue/info
-      rds: 'info',
-      elasticache: 'info',
-      dynamodb: 'info',
-      // Storage — green/success
+      ec2: 'warning', ebs: 'warning', lambda: 'error', ecs: 'warning', eks: 'warning',
+      rds: 'info', elasticache: 'info', dynamodb: 'info',
       s3: 'success',
-      // Messaging
-      sns: 'info',
-      sqs: 'info',
-      kinesis: 'info',
-      // Networking — purple
-      vpc: 'purple',
-      networking: 'purple',
-      'security-group': 'purple',
-      // CDN / DNS / Security
-      cloudfront: 'success',
-      route53: 'success',
-      secretsmanager: 'error',
-      acm: 'purple',
-      kms: 'purple',
+      sns: 'info', sqs: 'info', kinesis: 'info',
+      vpc: 'purple', networking: 'purple', 'security-group': 'purple',
+      cloudfront: 'success', route53: 'success',
+      secretsmanager: 'error', acm: 'purple', kms: 'purple',
     }
     return map[s] || 'neutral'
   }
@@ -218,9 +201,14 @@ const ResourcesPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="cn-page animate-pulse">
-        <div className="cn-page-grid cn-page-grid-3"><div className="h-24 bg-white/5 rounded-lg" /><div className="h-24 bg-white/5 rounded-lg" /><div className="h-24 bg-white/5 rounded-lg" /></div>
-        <div className="h-96 bg-white/5 rounded-lg" />
+      <div className="cn-page">
+        <PageHeader title="Inventory" subtitle="Discover and monitor resources across connected AWS accounts" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 animate-pulse">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="cn-metric-card" />
+          ))}
+        </div>
+        <TableSkeleton rows={8} columns={5} />
       </div>
     )
   }
@@ -228,6 +216,7 @@ const ResourcesPage: React.FC = () => {
   if (error) {
     return (
       <div className="cn-page">
+        <PageHeader title="Inventory" subtitle="Discover and monitor resources across connected AWS accounts" />
         <EmptyState
           title="Unable to load inventory"
           description={getApiErrorMessage(error, 'Could not load inventory data.')}
@@ -237,15 +226,47 @@ const ResourcesPage: React.FC = () => {
     )
   }
 
+  const activeFiltersCount = [
+    searchTerm ? 1 : 0,
+    selectedService !== 'All' ? 1 : 0,
+    selectedRegion !== 'All' ? 1 : 0,
+  ].reduce((a, b) => a + b, 0)
+
   return (
     <div className="cn-page animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[var(--cn-text)] tracking-tight">Inventory</h1>
-          <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">Discover and monitor resources across connected AWS accounts</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Inventory"
+        subtitle="Discover and monitor resources across connected AWS accounts"
+        actions={
+          connectedAccounts.length > 0 ? (
+            <div className="flex items-center gap-2">
+              {connectedAccounts.length > 1 && (
+                <Select
+                  value={selectedAccountId ?? ''}
+                  onChange={(e) => setSelectedAccountId(Number(e.target.value))}
+                  disabled={isSyncing}
+                >
+                  {connectedAccounts.map((acct) => (
+                    <option key={acct.id} value={acct.id}>
+                      {acct.account_name || acct.aws_account_id}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={triggerSync}
+                loading={isSyncing}
+                disabled={isSyncing || selectedAccountId === null}
+              >
+                Sync Inventory
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
 
       {syncFeedback && (
         <AlertBanner
@@ -257,22 +278,33 @@ const ResourcesPage: React.FC = () => {
             : syncFeedback.successMessage || syncFeedback.errorMessage}
         </AlertBanner>
       )}
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-        <MetricCard label="Total Assets" value={data?.total ?? allResources.length} hint={scopeHint} />
-        <MetricCard label="EC2" value={serviceCounts.ec2 || 0} hint="Compute instances" />
-        <MetricCard label="S3" value={serviceCounts.s3 || 0} hint="Storage buckets" />
-        <MetricCard label="RDS" value={serviceCounts.rds || 0} hint="Database instances" />
-        <MetricCard label="Lambda" value={serviceCounts.lambda || 0} hint="Functions" />
-      </div>
+
+      {/* Summary — top services by count (dynamic, not hardcoded) */}
+      {allResources.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-3">
+          <MetricCard
+            label="Total Assets"
+            value={data?.total ?? allResources.length}
+            hint={scopeHint}
+          />
+          {topServices.map(([svc, count]) => (
+            <MetricCard
+              key={svc}
+              label={svc.toUpperCase()}
+              value={count}
+              hint={`${svc} resources`}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Filters */}
-      <FilterToolbar>
+      <FilterToolbar collapseLabel="Filter Resources">
         <div className="flex-1 min-w-[180px]">
           <Input
             placeholder="Search by name, ID, or ARN…"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value) }}
           />
         </div>
         <div className="w-full sm:w-40">
@@ -304,40 +336,38 @@ const ResourcesPage: React.FC = () => {
         <Button variant="secondary" size="md" onClick={() => refetch()} loading={isFetching}>
           Refresh
         </Button>
-        {connectedAccounts.length > 0 && (
-          <>
-            <div className="w-full sm:w-48">
-              <Select
-                value={selectedAccountId ?? ''}
-                onChange={(e) => setSelectedAccountId(Number(e.target.value))}
-                disabled={isSyncing}
-              >
-                {connectedAccounts.map((acct) => (
-                  <option key={acct.id} value={acct.id}>
-                    {acct.account_name || acct.aws_account_id}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <Button
-              variant="primary"
-              size="md"
-              onClick={triggerSync}
-              loading={isSyncing}
-              disabled={isSyncing || selectedAccountId === null}
-            >
-              Sync Inventory
-            </Button>
-          </>
-        )}
       </FilterToolbar>
+
+      {/* Active filter notice */}
+      {activeFiltersCount > 0 && (
+        <div className="flex items-center gap-2 text-xs text-[var(--cn-text-muted)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-violet-400" />
+          <span>
+            {activeFiltersCount} filter{activeFiltersCount > 1 ? 's' : ''} active —{' '}
+            {filteredResources.length} of {allResources.length} resources shown
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm('')
+              setSelectedService('All')
+              setSelectedRegion('All')
+            }}
+            className="text-indigo-400 hover:text-indigo-300 font-medium underline ml-1"
+          >
+            Clear filters
+          </button>
+        </div>
+      )}
 
       {resourceScope === 'user' && (data?.hidden_default_count ?? 0) > 0 && (
         <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-xs text-[var(--cn-text-muted)]">
           <div className="flex items-center gap-2">
-            <span className="text-amber-400 font-medium">💡</span>
+            <span className="text-amber-400 font-medium shrink-0">💡</span>
             <span>
-              <strong className="text-[var(--cn-text-primary)]">{data?.hidden_default_count}</strong> default AWS resource{data?.hidden_default_count !== 1 ? 's' : ''} hidden (default VPCs, subnets, security groups).
+              <strong className="text-[var(--cn-text-primary)]">{data?.hidden_default_count}</strong>{' '}
+              default AWS resource{data?.hidden_default_count !== 1 ? 's' : ''} hidden (default VPCs,
+              subnets, security groups).
             </span>
           </div>
           <button
@@ -345,7 +375,7 @@ const ResourcesPage: React.FC = () => {
             onClick={() => setResourceScope('default')}
             className="text-indigo-400 hover:text-indigo-300 font-medium hover:underline transition-colors shrink-0"
           >
-            View Default Resources
+            View
           </button>
         </div>
       )}
@@ -359,7 +389,7 @@ const ResourcesPage: React.FC = () => {
               <DataTableCell header>Resource</DataTableCell>
               <DataTableCell header>Region</DataTableCell>
               <DataTableCell header>Status</DataTableCell>
-              <DataTableCell header>Last Discovered</DataTableCell>
+              <DataTableCell header>Discovered</DataTableCell>
             </DataTableRow>
           </DataTableHead>
           <DataTableBody>
@@ -371,21 +401,29 @@ const ResourcesPage: React.FC = () => {
                   </DataTableCell>
                   <DataTableCell className="min-w-0 max-w-xs sm:max-w-md lg:max-w-none">
                     <div className="flex items-center gap-2 min-w-0">
-                      <p className="font-medium truncate" title={item.name || item.resource_id}>
+                      <p
+                        className="font-medium truncate"
+                        title={item.name || item.resource_id}
+                      >
                         {item.name || 'Unnamed'}
                       </p>
                       {(item.metadata?.is_default || item.metadata?.is_aws_managed) && (
                         <Badge variant="neutral">Default</Badge>
                       )}
                     </div>
-                    <p className="text-xs text-[var(--cn-text-muted)] font-mono truncate break-all">{item.resource_id}</p>
+                    <p
+                      className="text-xs text-[var(--cn-text-muted)] font-mono truncate"
+                      title={item.resource_id}
+                    >
+                      {item.resource_id}
+                    </p>
                   </DataTableCell>
                   <DataTableCell>
                     <Badge variant="neutral">{item.region}</Badge>
                   </DataTableCell>
                   <DataTableCell>{statusBadge(item.status)}</DataTableCell>
                   <DataTableCell className="text-[var(--cn-text-muted)] text-xs whitespace-nowrap">
-                    {formatDate(item.discovered_at)}
+                    <span title={item.discovered_at}>{timeAgo(item.discovered_at)}</span>
                   </DataTableCell>
                 </DataTableRow>
               ))
@@ -395,7 +433,11 @@ const ResourcesPage: React.FC = () => {
                   <EmptyState
                     compact
                     title="No resources found"
-                    description="Adjust filters or run an inventory sync from AWS Accounts."
+                    description={
+                      allResources.length === 0
+                        ? 'Run an inventory sync from the button above.'
+                        : 'Adjust filters or clear search to broaden results.'
+                    }
                   />
                 </DataTableCell>
               </DataTableRow>
@@ -409,10 +451,20 @@ const ResourcesPage: React.FC = () => {
               {startIndex + 1}–{Math.min(startIndex + itemsPerPage, totalItems)} of {totalItems}
             </span>
             <div className="flex items-center gap-1.5">
-              <Button variant="secondary" size="sm" onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} disabled={currentPage === 1}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+              >
                 Previous
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+              >
                 Next
               </Button>
             </div>

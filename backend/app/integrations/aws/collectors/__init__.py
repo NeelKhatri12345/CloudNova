@@ -40,6 +40,16 @@ from app.integrations.aws.collectors.networking import (
 
 # ── Storage ───────────────────────────────────────────────────────────────────
 from app.integrations.aws.collectors.s3 import S3Collector
+from app.integrations.aws.collectors.ebs_snapshot import EBSSnapshotCollector
+
+# ── Container Registry ────────────────────────────────────────────────────────
+from app.integrations.aws.collectors.ecr import ECRCollector
+
+# ── Observability ─────────────────────────────────────────────────────────────
+from app.integrations.aws.collectors.cloudwatch_log_groups import CloudWatchLogGroupCollector
+
+# ── Search / Analytics ────────────────────────────────────────────────────────
+from app.integrations.aws.collectors.opensearch import OpenSearchCollector
 
 # ── CDN / DNS (global) ────────────────────────────────────────────────────────
 from app.integrations.aws.collectors.cloudfront import CloudFrontCollector
@@ -90,6 +100,14 @@ REGIONAL_COLLECTORS = [
     SecretsManagerCollector,
     ACMCollector,
     KMSCollector,
+    # Storage (snapshots)
+    EBSSnapshotCollector,
+    # Container Registry
+    ECRCollector,
+    # Observability
+    CloudWatchLogGroupCollector,
+    # Search / Analytics
+    OpenSearchCollector,
 ]
 
 ALL_COLLECTORS = GLOBAL_COLLECTORS + REGIONAL_COLLECTORS
@@ -128,6 +146,11 @@ __all__ = [
     "SecretsManagerCollector",
     "ACMCollector",
     "KMSCollector",
+    # New collectors
+    "EBSSnapshotCollector",
+    "ECRCollector",
+    "CloudWatchLogGroupCollector",
+    "OpenSearchCollector",
     # Lists
     "ALL_COLLECTORS",
     "GLOBAL_COLLECTORS",

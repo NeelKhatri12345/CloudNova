@@ -68,7 +68,15 @@ select option {
 /* Animation utilities */
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  /*
+   * IMPORTANT: the `to` state must use `transform: none` (not translateY(0)).
+   * `animation-fill-mode: forwards` keeps the final keyframe state applied
+   * permanently after the animation ends. Any non-`none` transform value —
+   * including the identity transform translateY(0) — creates a new CSS
+   * containing block for `position: fixed` descendants, breaking modal/overlay
+   * positioning. `transform: none` explicitly removes the containing block.
+   */
+  to { opacity: 1; transform: none; }
 }
 
 .animate-fade-in {

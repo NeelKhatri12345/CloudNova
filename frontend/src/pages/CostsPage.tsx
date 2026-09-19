@@ -18,8 +18,10 @@ import {
   DataTableRow,
   DataTableCell,
   EmptyState,
-  LoadingState,
   AlertBanner,
+  PageHeader,
+  StatGridSkeleton,
+  CardSkeleton,
 } from '@components/ui'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { aggregateRecordsByDate, inclusiveDayCount } from '@/utils/costTransforms'
@@ -47,62 +49,46 @@ const CostsPage: React.FC = () => {
 
   const accountId = selectedAccountId ?? 0
 
-  const {
-    daily,
-    services: servicesQuery,
-    refetchAll,
-    isLoading,
-    isFetching,
-    error,
-  } = useCostAnalysis(accountId, daysWindow)
-
-  const handleRefresh = () => {
-    refetchAll()
-  }
+  const { daily, services: servicesQuery, refetchAll, isLoading, isFetching, error } =
+    useCostAnalysis(accountId, daysWindow)
 
   const currency = servicesQuery.data?.currency || daily.data?.currency || 'USD'
   const fmt = (amount: number | string | undefined) => formatCurrency(amount, currency)
 
-  const {
-    totalCost,
-    windowHint,
-    serviceEntries,
-    dailyTrend,
-    topService,
-    dayCount,
-  } = useMemo(() => {
-    const serviceData = servicesQuery.data
-    const dailyData = daily.data
+  const { totalCost, windowHint, serviceEntries, dailyTrend, topService, dayCount } =
+    useMemo(() => {
+      const serviceData = servicesQuery.data
+      const dailyData = daily.data
 
-    if (!serviceData && !dailyData) {
-      return {
-        totalCost: 0,
-        windowHint: '',
-        serviceEntries: [],
-        dailyTrend: [],
-        topService: null as { name: string; amount: number | string } | null,
-        dayCount: daysWindow,
+      if (!serviceData && !dailyData) {
+        return {
+          totalCost: 0,
+          windowHint: '',
+          serviceEntries: [],
+          dailyTrend: [],
+          topService: null as { name: string; amount: number | string } | null,
+          dayCount: daysWindow,
+        }
       }
-    }
 
-    const startDate = serviceData?.start_date ?? dailyData?.start_date ?? ''
-    const endDate = serviceData?.end_date ?? dailyData?.end_date ?? ''
-    const entries = serviceData?.services ?? []
-    const total =
-      serviceData !== undefined
-        ? toNumber(serviceData.total_cost)
-        : toNumber(dailyData?.total_cost)
+      const startDate = serviceData?.start_date ?? dailyData?.start_date ?? ''
+      const endDate = serviceData?.end_date ?? dailyData?.end_date ?? ''
+      const entries = serviceData?.services ?? []
+      const total =
+        serviceData !== undefined
+          ? toNumber(serviceData.total_cost)
+          : toNumber(dailyData?.total_cost)
 
-    return {
-      totalCost: total,
-      windowHint: startDate && endDate ? `${startDate} → ${endDate}` : '',
-      serviceEntries: entries,
-      dailyTrend: aggregateRecordsByDate(dailyData?.records ?? []),
-      topService: entries[0] ?? null,
-      dayCount:
-        startDate && endDate ? inclusiveDayCount(startDate, endDate) : daysWindow,
-    }
-  }, [servicesQuery.data, daily.data, daysWindow])
+      return {
+        totalCost: total,
+        windowHint: startDate && endDate ? `${startDate} → ${endDate}` : '',
+        serviceEntries: entries,
+        dailyTrend: aggregateRecordsByDate(dailyData?.records ?? []),
+        topService: entries[0] ?? null,
+        dayCount:
+          startDate && endDate ? inclusiveDayCount(startDate, endDate) : daysWindow,
+      }
+    }, [servicesQuery.data, daily.data, daysWindow])
 
   const avgDailyCost = totalCost / dayCount
   const errorMessage = error
@@ -115,15 +101,21 @@ const CostsPage: React.FC = () => {
   return (
     <div className="cn-page animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[var(--cn-text)] tracking-tight">Cost Analysis</h1>
-          <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">Understand spending trends across accounts, services, and regions</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Cost Analysis"
+        subtitle="Understand spending trends across accounts, services, and regions"
+        actions={
+          !hasNoAccounts ? (
+            <Button onClick={refetchAll} loading={isFetching} disabled={!accountId} variant="secondary" size="sm">
+              Refresh
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <FilterToolbar>
-        <div className="w-full sm:w-48">
+      {/* Filters — only account + time range matter; cost metric is informational */}
+      <FilterToolbar collapseLabel="Filter Options" alwaysExpanded>
+        <div className="w-full sm:w-52">
           <Select
             label="Account"
             value={selectedAccountId ?? ''}
@@ -137,7 +129,7 @@ const CostsPage: React.FC = () => {
             ))}
           </Select>
         </div>
-        <div className="w-full sm:w-40">
+        <div className="w-full sm:w-44">
           <Select
             label="Time Range"
             value={daysWindow}
@@ -148,33 +140,10 @@ const CostsPage: React.FC = () => {
             <option value={180}>Last 180 days</option>
           </Select>
         </div>
-        <div className="w-full sm:w-44">
-          <Select
-            label="Cost Metric"
-            value="UnblendedCost"
-            disabled
-            title="Unblended cost from AWS Cost Explorer"
-          >
-            <option value="UnblendedCost">Unblended Cost</option>
-          </Select>
-        </div>
-        <div className="flex items-end">
-          <Button
-            onClick={handleRefresh}
-            loading={isFetching}
-            disabled={!accountId || hasNoAccounts}
-          >
-            Refresh Analytics
-          </Button>
+        <div className="w-full sm:w-44 text-xs text-[var(--cn-text-muted)] self-end pb-2.5">
+          Metric: <span className="text-[var(--cn-text-secondary)] font-medium">Unblended Cost</span>
         </div>
       </FilterToolbar>
-
-      {!hasNoAccounts && (
-        <AlertBanner variant="info">
-          Cost data is fetched live from AWS Cost Explorer for the selected account.
-          Ensure the connected IAM role includes <code>ce:GetCostAndUsage</code>.
-        </AlertBanner>
-      )}
 
       {hasNoAccounts ? (
         <EmptyState
@@ -183,12 +152,18 @@ const CostsPage: React.FC = () => {
           action={{ label: 'Connect Account', href: '/accounts' }}
         />
       ) : isLoading ? (
-        <LoadingState rows={4} />
+        <div className="space-y-4">
+          <StatGridSkeleton columns={4} />
+          <div className="cn-page-grid cn-page-grid-2">
+            <CardSkeleton lines={5} />
+            <CardSkeleton lines={5} />
+          </div>
+        </div>
       ) : errorMessage ? (
         <EmptyState
           title="Failed to load cost analysis"
           description={errorMessage}
-          action={{ label: 'Retry', onClick: handleRefresh }}
+          action={{ label: 'Retry', onClick: refetchAll }}
         />
       ) : (
         <>
@@ -205,11 +180,19 @@ const CostsPage: React.FC = () => {
               hint={topService ? fmt(topService.amount) : 'No service data'}
             />
             <MetricCard
-              label="Number of Services"
+              label="Services"
               value={String(serviceEntries.length)}
               hint="With billable usage"
             />
           </div>
+
+          {!hasData && (
+            <AlertBanner variant="warning">
+              No Cost Explorer data was returned for this account and date range. Ensure
+              the connected IAM role has <code>ce:GetCostAndUsage</code> permission and cost data
+              has been synced.
+            </AlertBanner>
+          )}
 
           <div className="cn-page-grid cn-page-grid-2">
             <Card>
@@ -221,7 +204,7 @@ const CostsPage: React.FC = () => {
               </CardHeader>
               <CardBody>
                 {dailyTrend.length > 0 ? (
-                  <SpendTrendChart data={dailyTrend} height={220} />
+                  <SpendTrendChart data={dailyTrend} currency={currency === 'USD' ? '$' : currency} height={220} />
                 ) : (
                   <EmptyState
                     compact
@@ -235,17 +218,14 @@ const CostsPage: React.FC = () => {
             <Card>
               <CardHeader>
                 <SectionHeader
-                  title="Service Cost Breakdown"
+                  title="Service Breakdown"
                   description="Top services by spend"
                   badge={<Badge variant="purple">{serviceEntries.length} services</Badge>}
                 />
               </CardHeader>
               <CardBody>
                 {serviceEntries.length > 0 ? (
-                  <ServiceBreakdownChart
-                    data={serviceEntries}
-                    formatAmount={fmt}
-                  />
+                  <ServiceBreakdownChart data={serviceEntries} formatAmount={fmt} />
                 ) : (
                   <EmptyState
                     compact
@@ -270,16 +250,28 @@ const CostsPage: React.FC = () => {
                   <DataTableRow>
                     <DataTableCell header>Service</DataTableCell>
                     <DataTableCell header>Cost</DataTableCell>
-                    <DataTableCell header>Percentage</DataTableCell>
+                    <DataTableCell header>% of Total</DataTableCell>
                   </DataTableRow>
                 </DataTableHead>
                 <DataTableBody>
                   {serviceEntries.map((svc) => (
                     <DataTableRow key={svc.name}>
                       <DataTableCell className="font-medium">{svc.name}</DataTableCell>
-                      <DataTableCell className="font-mono">{fmt(svc.amount)}</DataTableCell>
-                      <DataTableCell className="text-[var(--cn-text-muted)]">
-                        {toNumber(svc.percentage).toFixed(1)}%
+                      <DataTableCell className="font-mono tabular-nums">
+                        {fmt(svc.amount)}
+                      </DataTableCell>
+                      <DataTableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[var(--cn-text-muted)] tabular-nums w-12 text-right">
+                            {toNumber(svc.percentage).toFixed(1)}%
+                          </span>
+                          <div className="cn-progress-bar flex-1 max-w-20">
+                            <div
+                              className="cn-progress-fill"
+                              style={{ width: `${Math.max(toNumber(svc.percentage), 2)}%` }}
+                            />
+                          </div>
+                        </div>
                       </DataTableCell>
                     </DataTableRow>
                   ))}

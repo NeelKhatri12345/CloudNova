@@ -8,9 +8,12 @@ from unittest.mock import MagicMock, patch
 
 from app.integrations.aws.collectors.acm import ACMCollector
 from app.integrations.aws.collectors.cloudfront import CloudFrontCollector
+from app.integrations.aws.collectors.cloudwatch_log_groups import CloudWatchLogGroupCollector
 from app.integrations.aws.collectors.dynamodb import DynamoDBCollector
 from app.integrations.aws.collectors.ebs import EBSCollector
+from app.integrations.aws.collectors.ebs_snapshot import EBSSnapshotCollector
 from app.integrations.aws.collectors.ec2 import EC2Collector
+from app.integrations.aws.collectors.ecr import ECRCollector
 from app.integrations.aws.collectors.ecs import ECSClusterCollector, ECSServiceCollector
 from app.integrations.aws.collectors.eks import EKSClusterCollector
 from app.integrations.aws.collectors.elasticache import ElastiCacheClusterCollector
@@ -21,6 +24,7 @@ from app.integrations.aws.collectors.networking import (
     LoadBalancerCollector,
     NatGatewayCollector,
 )
+from app.integrations.aws.collectors.opensearch import OpenSearchCollector
 from app.integrations.aws.collectors.rds import RDSCollector
 from app.integrations.aws.collectors.rds_cluster import RDSClusterCollector
 from app.integrations.aws.collectors.route53 import Route53Collector
@@ -51,6 +55,8 @@ _ALL_COLLECTOR_CLASSES = [
     ElasticIPCollector, NatGatewayCollector, LoadBalancerCollector,
     S3Collector, CloudFrontCollector, Route53Collector,
     SecretsManagerCollector, ACMCollector, KMSCollector,
+    # New collectors added in multi-service expansion
+    EBSSnapshotCollector, ECRCollector, CloudWatchLogGroupCollector, OpenSearchCollector,
 ]
 
 

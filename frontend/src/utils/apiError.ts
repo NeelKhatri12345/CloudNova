@@ -19,6 +19,12 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
     if (typeof detail === 'string' && detail.length > 0) {
       return detail
     }
+    if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+      const message = (detail as { message?: string }).message
+      if (message) {
+        return message
+      }
+    }
     if (Array.isArray(detail)) {
       return detail.map((item) => (typeof item === 'string' ? item : item?.msg)).filter(Boolean).join('; ')
     }

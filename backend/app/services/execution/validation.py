@@ -33,7 +33,9 @@ REQUIRED_PERMISSIONS: Dict[str, List[str]] = {
     "ec2_idle_underutilized": ["ec2:StopInstances"],
     "ebs_unattached": ["ec2:CreateSnapshot", "ec2:DeleteVolume"],
     "ebs_gp2_to_gp3": ["ec2:ModifyVolume"],
-    "s3_lifecycle_opportunity": ["s3:PutBucketLifecycleConfiguration"],
+    "s3_lifecycle_opportunity": ["s3:PutLifecycleConfiguration"],
+    "elastic_ip_unassociated": ["ec2:DescribeAddresses", "ec2:ReleaseAddress"],
+    "cloudwatch_log_retention_not_set": ["logs:DescribeLogGroups", "logs:PutRetentionPolicy"],
 }
 
 

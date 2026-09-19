@@ -11,6 +11,7 @@ import {
   EmptyState,
   SpendTrendChart,
   SectionHeader,
+  StatGridSkeleton,
 } from '@components/ui'
 
 function getGreeting(): string {
@@ -38,18 +39,16 @@ const HomePage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="cn-page animate-pulse">
-        <div className="cn-welcome-banner">
-          <div className="h-5 w-48 bg-white/5 rounded" />
+      <div className="cn-page">
+        {/* Welcome skeleton */}
+        <div className="cn-welcome-banner animate-pulse">
+          <div className="h-6 w-56 bg-white/5 rounded" />
+          <div className="h-8 w-36 bg-white/5 rounded-lg" />
         </div>
-        <div className="cn-page-grid cn-page-grid-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="cn-metric-card h-[120px]" />
-          ))}
-        </div>
+        <StatGridSkeleton columns={3} />
         <div className="cn-dashboard-main">
-          <div className="cn-card cn-card-padded h-72" />
-          <div className="cn-card cn-card-padded h-72" />
+          <div className="cn-card cn-card-padded h-72 animate-pulse" />
+          <div className="cn-card cn-card-padded h-72 animate-pulse" />
         </div>
       </div>
     )
@@ -96,30 +95,35 @@ const HomePage: React.FC = () => {
 
   return (
     <div className="cn-page animate-fade-in">
-      {/* Welcome banner */}
+      {/* Welcome section: context strip rather than heavy card */}
       <div className="cn-welcome-banner">
         <div>
-          <p className="cn-welcome-greeting">{getGreeting()}, {displayName}</p>
-          <p className="cn-welcome-sub">Here&apos;s an overview of your connected AWS infrastructure.</p>
+          <p className="cn-welcome-greeting">
+            {getGreeting()}, {displayName}
+          </p>
+          <p className="cn-welcome-sub">
+            {hasAccounts
+              ? `${dashboard.account_count} account${dashboard.account_count !== 1 ? 's' : ''} connected · AWS FinOps overview`
+              : 'Connect an AWS account to begin.'}
+          </p>
         </div>
-        {hasAccounts && (
-          <div className="flex items-center gap-1 bg-[var(--cn-bg-input)] border border-[var(--cn-border)] p-1 rounded-lg">
-            {[30, 90, 180].map((days) => (
-              <button
-                key={days}
-                type="button"
-                onClick={() => setDaysWindow(days)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer ${
-                  daysWindow === days
-                    ? 'bg-violet-600/20 text-violet-300 border border-violet-500/30'
-                    : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text)]'
-                }`}
-              >
-                {days}d
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Day-range picker */}
+        <div className="flex items-center gap-1 bg-[var(--cn-bg-input)] border border-[var(--cn-border)] p-1 rounded-lg shrink-0">
+          {[30, 90, 180].map((days) => (
+            <button
+              key={days}
+              type="button"
+              onClick={() => setDaysWindow(days)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer ${
+                daysWindow === days
+                  ? 'bg-violet-600/20 text-violet-300 border border-violet-500/30'
+                  : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text)]'
+              }`}
+            >
+              {days}d
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* KPI metrics */}
@@ -127,7 +131,7 @@ const HomePage: React.FC = () => {
         <MetricCard
           label="Total Spend"
           value={formatCurrency(hasSpendData ? dashboard.total_spend : 0)}
-          hint={`Trailing ${daysWindow}d window`}
+          hint={`Trailing ${daysWindow} days`}
           icon={
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -135,7 +139,9 @@ const HomePage: React.FC = () => {
           }
           trend={
             hasSpendData && dashboard.month_over_month ? (
-              <Badge variant={(dashboard.month_over_month.change_amount || 0) <= 0 ? 'success' : 'error'}>
+              <Badge
+                variant={(dashboard.month_over_month.change_amount || 0) <= 0 ? 'success' : 'error'}
+              >
                 {(dashboard.month_over_month.change_amount || 0) <= 0 ? '↓' : '↑'}{' '}
                 {Math.abs(Number(dashboard.month_over_month.change_pct || 0)).toFixed(1)}% vs prev month
               </Badge>
@@ -182,7 +188,11 @@ const HomePage: React.FC = () => {
             {hasSpendData ? (
               dashboard.spend_trend?.length || dashboard.daily_spend?.length ? (
                 <SpendTrendChart
-                  data={dashboard.spend_trend?.length ? dashboard.spend_trend : dashboard.daily_spend}
+                  data={
+                    dashboard.spend_trend?.length
+                      ? dashboard.spend_trend
+                      : dashboard.daily_spend
+                  }
                   height={240}
                 />
               ) : (
@@ -206,22 +216,35 @@ const HomePage: React.FC = () => {
         {/* Account health */}
         <Card>
           <CardHeader>
-            <SectionHeader title="Account Health" description="Connected account status" />
+            <SectionHeader
+              title="Account Health"
+              description="Connected account status"
+            />
           </CardHeader>
           <CardBody>
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {dashboard.connected_accounts.map((acct) => (
                 <div
                   key={acct.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--cn-bg-input)] border border-[var(--cn-border)]"
+                  className="flex items-center justify-between gap-3 p-3 rounded-lg bg-[var(--cn-bg-input)] border border-[var(--cn-border)] hover:border-[var(--cn-border-hover)] transition-colors"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-[var(--cn-text)] truncate">
                       {acct.account_name || acct.aws_account_id}
                     </p>
-                    <p className="text-xs text-[var(--cn-text-muted)] font-mono truncate">{acct.aws_account_id}</p>
+                    <p className="text-xs text-[var(--cn-text-muted)] font-mono truncate">
+                      {acct.aws_account_id}
+                    </p>
                   </div>
-                  <Badge variant="success" dot>Active</Badge>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    <Badge variant="success" dot>Active</Badge>
+                    {/* Show default_region if available */}
+                    {acct.default_region && (
+                      <span className="text-[10px] text-[var(--cn-text-muted)] font-mono">
+                        {acct.default_region}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
               {dashboard.connected_accounts.length === 0 && (
@@ -248,24 +271,33 @@ const HomePage: React.FC = () => {
             </CardHeader>
             <CardBody>
               {dashboard.top_services.length > 0 ? (
-                <div className="space-y-4">
+                <div className="space-y-3.5">
                   {dashboard.top_services.map((service, idx) => (
                     <div key={idx}>
-                      <div className="flex justify-between text-sm mb-1.5">
-                        <span className="font-medium text-[var(--cn-text)] truncate pr-4">{service.name}</span>
-                        <span className="text-[var(--cn-text-secondary)] shrink-0">
+                      <div className="flex justify-between text-xs mb-1.5">
+                        <span className="font-medium text-[var(--cn-text)] truncate pr-4">
+                          {service.name}
+                        </span>
+                        <span className="text-[var(--cn-text-secondary)] shrink-0 tabular-nums">
                           {formatCurrency(service.amount)}{' '}
-                          <span className="text-[var(--cn-text-muted)]">({Number(service.percentage).toFixed(1)}%)</span>
+                          <span className="text-[var(--cn-text-muted)]">
+                            ({Number(service.percentage).toFixed(1)}%)
+                          </span>
                         </span>
                       </div>
                       <div className="cn-progress-bar">
-                        <div className="cn-progress-fill" style={{ width: `${Math.max(service.percentage, 2)}%` }} />
+                        <div
+                          className="cn-progress-fill"
+                          style={{ width: `${Math.max(Number(service.percentage), 2)}%` }}
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-[var(--cn-text-muted)] py-4 text-center">No service records in window.</p>
+                <p className="text-sm text-[var(--cn-text-muted)] py-4 text-center">
+                  No service records in window.
+                </p>
               )}
             </CardBody>
           </Card>
@@ -280,31 +312,40 @@ const HomePage: React.FC = () => {
             </CardHeader>
             <CardBody>
               {dashboard.top_regions.length > 0 ? (
-                <div className="space-y-4">
+                <div className="space-y-3.5">
                   {dashboard.top_regions.map((region, idx) => (
                     <div key={idx}>
-                      <div className="flex justify-between text-sm mb-1.5">
-                        <span className="font-medium text-[var(--cn-text)]">{region.name || 'Global'}</span>
-                        <span className="text-[var(--cn-text-secondary)] shrink-0">
+                      <div className="flex justify-between text-xs mb-1.5">
+                        <span className="font-medium text-[var(--cn-text)]">
+                          {region.name || 'Global'}
+                        </span>
+                        <span className="text-[var(--cn-text-secondary)] shrink-0 tabular-nums">
                           {formatCurrency(region.amount)}{' '}
-                          <span className="text-[var(--cn-text-muted)]">({Number(region.percentage).toFixed(1)}%)</span>
+                          <span className="text-[var(--cn-text-muted)]">
+                            ({Number(region.percentage).toFixed(1)}%)
+                          </span>
                         </span>
                       </div>
                       <div className="cn-progress-bar">
-                        <div className="cn-progress-fill" style={{ width: `${Math.max(region.percentage, 2)}%` }} />
+                        <div
+                          className="cn-progress-fill"
+                          style={{ width: `${Math.max(Number(region.percentage), 2)}%` }}
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-[var(--cn-text-muted)] py-4 text-center">No region records in window.</p>
+                <p className="text-sm text-[var(--cn-text-muted)] py-4 text-center">
+                  No region records in window.
+                </p>
               )}
             </CardBody>
           </Card>
         </div>
       )}
 
-      {/* No spend empty prompt */}
+      {/* No spend prompt */}
       {!hasSpendData && (
         <Card>
           <EmptyState

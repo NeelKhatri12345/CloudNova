@@ -10,11 +10,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import BaseModel
-from app.models.enums import ApprovalExecutionMode, ApprovalStatus
+from app.models.enums import ApprovalStatus
 
 if TYPE_CHECKING:
     from app.models.aws_account import AWSAccount
-    from app.models.iac_remediation_run import IacRemediationRun
     from app.models.savings_measurement import SavingsMeasurement
     from app.models.user import User
 
@@ -48,17 +47,6 @@ class ApprovalRequest(BaseModel):
         index=True,
         nullable=False,
     )
-    execution_mode: Mapped[ApprovalExecutionMode] = mapped_column(
-        Enum(
-            ApprovalExecutionMode,
-            name="approval_execution_mode",
-            native_enum=False,
-            values_callable=lambda enum_cls: [member.value for member in enum_cls],
-        ),
-        default=ApprovalExecutionMode.DIRECT_AWS,
-        server_default=ApprovalExecutionMode.DIRECT_AWS.value,
-        nullable=False,
-    )
     rejection_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     execution_result: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -69,11 +57,6 @@ class ApprovalRequest(BaseModel):
     approver: Mapped[Optional["User"]] = relationship("User", foreign_keys=[approver_id])
     savings_measurement: Mapped[Optional["SavingsMeasurement"]] = relationship(
         "SavingsMeasurement",
-        back_populates="approval_request",
-        uselist=False,
-    )
-    iac_remediation_run: Mapped[Optional["IacRemediationRun"]] = relationship(
-        "IacRemediationRun",
         back_populates="approval_request",
         uselist=False,
     )

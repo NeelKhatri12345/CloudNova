@@ -38,6 +38,7 @@ from app.services.ebs_metrics_service import EBSMetricsService
 from app.services.ec2_metrics_service import EC2MetricsService
 from app.services.lambda_metrics_service import LambdaMetricsService
 from app.services.rds_metrics_service import RDSMetricsService
+from app.services.dynamodb_metrics_service import DynamoDBMetricsService
 
 logger = get_logger(__name__)
 
@@ -47,6 +48,7 @@ _SUPPORTED_TYPES = frozenset({
     ResourceType.RDS_INSTANCE.value,
     ResourceType.RDS_CLUSTER.value,
     ResourceType.LAMBDA_FUNCTION.value,
+    ResourceType.DYNAMODB_TABLE.value,
 })
 
 
@@ -62,6 +64,7 @@ class ResourceIntelligenceService:
         self.ebs_metrics = EBSMetricsService(session)
         self.rds_metrics = RDSMetricsService(session)
         self.lambda_metrics = LambdaMetricsService(session)
+        self.dynamodb_metrics = DynamoDBMetricsService(session)
 
     async def get_resources(
         self,
@@ -330,4 +333,6 @@ class ResourceIntelligenceService:
             return self.rds_metrics.get_cluster_metrics
         if resource_type == ResourceType.LAMBDA_FUNCTION.value:
             return self.lambda_metrics.get_function_metrics
+        if resource_type == ResourceType.DYNAMODB_TABLE.value:
+            return self.dynamodb_metrics.get_table_metrics
         return None

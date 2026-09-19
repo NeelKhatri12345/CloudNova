@@ -1,0 +1,60 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EC2MutationStopInstance",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:StopInstances"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "EBSMutationSnapshotAndDelete",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateSnapshot",
+        "ec2:DeleteVolume"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "EBSMutationModifyType",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:ModifyVolume"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "EIPMutationRelease",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:ReleaseAddress"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "S3MutationLifecycle",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutLifecycleConfiguration"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "CloudWatchLogsMutationRetention",
+      "Effect": "Allow",
+      "Action": [
+        "logs:PutRetentionPolicy"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    }
+  ]
+}

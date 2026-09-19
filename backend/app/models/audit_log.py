@@ -23,7 +23,7 @@ class AuditLog(BaseModel):
         nullable=True,
     )
     action: Mapped[AuditAction] = mapped_column(
-        Enum(AuditAction, name="audit_action", native_enum=False),
+        Enum(AuditAction, name="audit_action", native_enum=False, length=64),
         index=True,
         nullable=False,
     )

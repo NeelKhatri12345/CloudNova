@@ -24,7 +24,7 @@ from fastapi.testclient import TestClient
 from botocore.exceptions import ClientError
 
 from app.main import app
-from app.models.enums import ApprovalExecutionMode, ApprovalStatus, AuditAction
+from app.models.enums import ApprovalStatus, AuditAction
 from app.schemas.approval import ApprovalRequestResponse
 from app.api.approvals import get_approval_service
 from app.api.audit import get_audit_service
@@ -60,7 +60,6 @@ def _make_req(id=1, rule_id="ec2_idle_underutilized", status=ApprovalStatus.PEND
     req.currency = "USD"
     req.evidence = {}
     req.status = status
-    req.execution_mode = ApprovalExecutionMode.DIRECT_AWS
     req.execution_result = None
     req.rejection_reason = None
     req.requester = None
@@ -76,7 +75,7 @@ def _response_from_req(req) -> ApprovalRequestResponse:
     payload = {
         name: getattr(req, name)
         for name in ApprovalRequestResponse.model_fields
-        if name not in ("iac_remediation_run", "requester", "approver")
+        if name not in ("requester", "approver")
     }
     return ApprovalRequestResponse.model_validate(payload)
 

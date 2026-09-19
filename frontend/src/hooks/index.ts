@@ -19,19 +19,3 @@ export {
 } from './useApprovals'
 export { useAuditLogs } from './useAuditLogs'
 export { useSavingsMeasurements, SAVINGS_MEASUREMENTS_KEY } from './useSavingsMeasurements'
-export {
-  useTerraformBindings,
-  useCreateTerraformBinding,
-  useRefreshTerraformBinding,
-  useTestGitHubTerraformConnection,
-  useIacRemediationRuns,
-  useCreateIacRemediationRun,
-  useCreateIacRemediationPr,
-  usePlanIacRemediationRun,
-  useAwaitIacRemediationMerge,
-  useCheckIacRemediationMerge,
-  useIacRemediationRun,
-  TERRAFORM_BINDINGS_KEY,
-  IAC_REMEDIATION_RUNS_KEY,
-} from './useTerraformBindings'
-

@@ -5,9 +5,9 @@ from decimal import Decimal
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
-from app.models.enums import ApprovalExecutionMode, ApprovalStatus, AuditAction, IacRemediationRunStatus
+from app.models.enums import ApprovalStatus, AuditAction
 from app.schemas.base import BaseResponseSchema, BaseSchema
 
 
@@ -52,10 +52,6 @@ class ApprovalRequestCreate(BaseModel):
         default_factory=dict,
         description="Metadata supporting the finding",
     )
-    execution_mode: ApprovalExecutionMode = Field(
-        default=ApprovalExecutionMode.DIRECT_AWS,
-        description="direct_aws (default) or terraform_iac for supported rules only",
-    )
 
     @field_validator("rule_id")
     @classmethod
@@ -72,13 +68,6 @@ class ApprovalRequestCreate(BaseModel):
     def currency_uppercase(cls, v: str) -> str:
         return v.upper()
 
-    @model_validator(mode="after")
-    def validate_execution_mode_for_rule(self) -> "ApprovalRequestCreate":
-        from app.services.approval_execution import validate_execution_mode_for_rule
-
-        validate_execution_mode_for_rule(self.execution_mode, self.rule_id)
-        return self
-
 
 class ApprovalRequestReject(BaseModel):
     reason: str = Field(
@@ -94,13 +83,6 @@ class ApprovalRequestReject(BaseModel):
         if not v.strip():
             raise ValueError("Rejection reason cannot be blank or whitespace-only")
         return v.strip()
-
-
-class ApprovalRemediationRunSummary(BaseModel):
-    """Linked IaC remediation run (no infrastructure secrets)."""
-
-    id: int
-    status: IacRemediationRunStatus
 
 
 class UserMinResponse(BaseSchema):
@@ -121,8 +103,6 @@ class ApprovalRequestResponse(BaseResponseSchema):
     currency: str
     evidence: Dict[str, Any]
     status: ApprovalStatus
-    execution_mode: ApprovalExecutionMode = ApprovalExecutionMode.DIRECT_AWS
-    iac_remediation_run: Optional[ApprovalRemediationRunSummary] = None
     rejection_reason: Optional[str] = None
     execution_result: Optional[Dict[str, Any]] = None
     approved_at: Optional[datetime] = None

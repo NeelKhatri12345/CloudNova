@@ -11,16 +11,14 @@ import {
 } from '@hooks/index'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { apiClient } from '@/services/api'
+import { timeAgo, fmtDateTime } from '@/utils/formatDate'
 import type {
   OptimizationFinding,
   FindingSeverity,
   ApprovalRequestResponse,
-  ApprovalExecutionMode,
   AuditLogResponse,
   SavingsMeasurementResponse,
 } from '@/types/api'
-import { TERRAFORM_IAC_APPROVAL_RULES } from '@/types/api'
-import ApprovalRemediationPanel from '@components/ApprovalRemediationPanel'
 import {
   Card,
   Button,
@@ -30,11 +28,15 @@ import {
   FilterToolbar,
   MetricCard,
   EmptyState,
+  PageHeader,
+  AlertBanner,
   DataTable,
   DataTableHead,
   DataTableBody,
   DataTableRow,
   DataTableCell,
+  StatGridSkeleton,
+  CardSkeleton,
 } from '@components/ui'
 
 // ---------------------------------------------------------------------------
@@ -80,14 +82,6 @@ const STATUS_LABELS: Record<string, string> = {
   failed: 'Failed',
 }
 
-function executionModeLabel(mode?: ApprovalExecutionMode): string {
-  return mode === 'terraform_iac' ? 'Terraform + GitHub PR' : 'Direct AWS'
-}
-
-function isTerraformApproval(req: ApprovalRequestResponse): boolean {
-  return req.execution_mode === 'terraform_iac'
-}
-
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   request_approval: 'Approval Requested',
   approve: 'Approved',
@@ -108,10 +102,30 @@ const AUDIT_ACTION_VARIANTS: Record<string, 'warning' | 'purple' | 'neutral' | '
 
 const SERVICE_BADGE: Record<string, 'warning' | 'info' | 'success' | 'error' | 'purple' | 'neutral'> = {
   ec2: 'warning', ebs: 'warning', lambda: 'error', ecs: 'warning', eks: 'warning',
-  rds: 'info', elasticache: 'info', dynamodb: 'info',
-  s3: 'success', cloudfront: 'success',
+  rds: 'info', elasticache: 'info', dynamodb: 'info', aurora: 'info',
+  s3: 'success', cloudfront: 'success', ecr: 'success',
   vpc: 'purple', networking: 'purple', 'security-group': 'purple',
+  cloudwatch: 'neutral', opensearch: 'info',
 }
+
+// All services that can appear in findings (for the service filter)
+const ALL_SERVICES: Array<{ value: string; label: string }> = [
+  { value: '', label: 'All Services' },
+  { value: 'ec2', label: 'EC2' },
+  { value: 'ebs', label: 'EBS' },
+  { value: 's3', label: 'S3' },
+  { value: 'rds', label: 'RDS' },
+  { value: 'lambda', label: 'Lambda' },
+  { value: 'dynamodb', label: 'DynamoDB' },
+  { value: 'networking', label: 'Networking (NAT/EIP/ELB)' },
+  { value: 'ecr', label: 'ECR' },
+  { value: 'cloudwatch', label: 'CloudWatch Logs' },
+  { value: 'opensearch', label: 'OpenSearch' },
+]
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
 function serviceBadge(svc: string): 'warning' | 'info' | 'success' | 'error' | 'purple' | 'neutral' {
   return SERVICE_BADGE[svc.toLowerCase()] ?? 'neutral'
@@ -123,9 +137,18 @@ function fmtSavings(val: number | null | undefined, currency: string | null | un
   return `${sym}${Number(val).toFixed(2)}/mo`
 }
 
-function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString()
+/** Convert snake_case evidence keys to human-readable labels. */
+function humanizeKey(key: string): string {
+  return key
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+/** Render an evidence value safely. */
+function renderEvidenceValue(v: unknown): string {
+  if (v === null || v === undefined) return '—'
+  if (typeof v === 'object') return JSON.stringify(v, null, 2)
+  return String(v)
 }
 
 // ---------------------------------------------------------------------------
@@ -142,10 +165,10 @@ function EvidencePanel({ evidence }: { evidence: Record<string, unknown> }) {
       {entries.map(([k, v]) => (
         <div key={k} className="flex flex-col gap-0.5">
           <dt className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
-            {k.replace(/_/g, ' ')}
+            {humanizeKey(k)}
           </dt>
           <dd className="text-xs font-mono text-[var(--cn-text-secondary)] break-all">
-            {v === null || v === undefined ? '—' : String(v)}
+            {renderEvidenceValue(v)}
           </dd>
         </div>
       ))}
@@ -153,7 +176,6 @@ function EvidencePanel({ evidence }: { evidence: Record<string, unknown> }) {
   )
 }
 
-// Inline status chip for the finding card's action column
 function ApprovalStatusChip({ approval }: { approval: ApprovalRequestResponse }) {
   const isExecuting = approval.status === 'executing'
   return (
@@ -165,8 +187,8 @@ function ApprovalStatusChip({ approval }: { approval: ApprovalRequestResponse })
         </span>
       </Badge>
       {approval.status === 'executed' && (
-        <span className="text-[10px] text-emerald-400 font-mono">
-          Completed {fmtDate(approval.approved_at)}
+        <span className="text-[10px] text-emerald-400 font-mono" title={approval.approved_at ?? undefined}>
+          Completed {timeAgo(approval.approved_at)}
         </span>
       )}
       {approval.status === 'failed' && (
@@ -191,25 +213,34 @@ interface FindingCardProps {
   allowRetest: boolean
 }
 
-function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, requestError, allowRetest }: FindingCardProps) {
+function FindingCard({
+  finding: f,
+  approval,
+  onRequestApproval,
+  isRequesting,
+  requestError,
+  allowRetest,
+}: FindingCardProps) {
   const [expanded, setExpanded] = useState(false)
   const hasSavings = f.estimated_monthly_savings != null
   const isInsufficient = f.confidence === 'insufficient_data'
 
-  const terraformInProgress =
-    approval &&
-    isTerraformApproval(approval) &&
-    approval.status === 'approved' &&
-    approval.iac_remediation_run &&
-    !['applied', 'failed', 'plan_failed'].includes(approval.iac_remediation_run.status)
+  // ── SAFETY GATE ──────────────────────────────────────────────────────────
+  // Only findings with remediation_supported === true may go through
+  // the approval + execution workflow.
+  const isExecutable = f.remediation_supported === true
 
   const hasActiveApproval = approval &&
     (approval.status === 'pending' ||
       approval.status === 'executing' ||
-      approval.status === 'executed' ||
-      terraformInProgress)
+      approval.status === 'executed')
 
   const renderAction = () => {
+    // SAFETY: recommendation-only findings get NO approval/execution CTA.
+    if (!isExecutable) {
+      return null
+    }
+
     if (!approval) {
       return (
         <Button
@@ -218,18 +249,21 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
           onClick={onRequestApproval}
           loading={isRequesting}
           disabled={isRequesting}
-          title="Submit this finding for human approval before execution"
+          title="Submit this finding for human approval before any AWS action"
         >
           Request Approval
         </Button>
       )
     }
 
-    const isTerminal = approval.status === 'executed' || approval.status === 'failed' || approval.status === 'rejected'
+    const isTerminal =
+      approval.status === 'executed' ||
+      approval.status === 'failed' ||
+      approval.status === 'rejected'
 
     if (isTerminal && allowRetest) {
       return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end">
           <ApprovalStatusChip approval={approval} />
           <Button
             variant="secondary"
@@ -237,9 +271,9 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
             onClick={onRequestApproval}
             loading={isRequesting}
             disabled={isRequesting}
-            title="Create a NEW approval request for this finding"
+            title="Create a new approval request for this finding"
           >
-            Request Approval Again
+            Re-submit
           </Button>
         </div>
       )
@@ -250,19 +284,43 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
 
   return (
     <Card hover>
+      {/* Recommendation type indicator strip */}
+      <div className={`-mt-5 -mx-5 mb-4 px-5 py-2 flex items-center justify-between gap-3 rounded-t-[var(--cn-radius-md)] border-b ${
+        isExecutable
+          ? 'bg-emerald-500/5 border-emerald-500/15'
+          : 'bg-[var(--cn-bg-surface-elevated)] border-[var(--cn-border)]'
+      }`}>
+        {isExecutable ? (
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13 2.5 8 7.5 3 2.5M3 13.5l5-5 5 5" />
+            </svg>
+            Remediation Available — human approval required
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--cn-text-muted)]">
+            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 1v6m0 4h.01M1 8a7 7 0 1014 0A7 7 0 001 8z" />
+            </svg>
+            Recommendation Only — manual action required
+          </span>
+        )}
+        {hasActiveApproval && approval && (
+          <Badge variant={STATUS_VARIANTS[approval.status]}>
+            {STATUS_LABELS[approval.status]}
+          </Badge>
+        )}
+      </div>
+
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         {/* Left: finding details */}
         <div className="min-w-0 flex-1 space-y-2">
+          {/* Badge row: keep it concise — service + severity + confidence + region */}
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={serviceBadge(f.service)}>{f.service.toUpperCase()}</Badge>
             <Badge variant={SEVERITY_VARIANTS[f.severity]}>{SEVERITY_LABELS[f.severity]}</Badge>
             <Badge variant={CONFIDENCE_VARIANTS[f.confidence]}>{CONFIDENCE_LABELS[f.confidence]}</Badge>
             <Badge variant="neutral">{f.region}</Badge>
-            {hasActiveApproval && (
-              <Badge variant={STATUS_VARIANTS[approval!.status]}>
-                {STATUS_LABELS[approval!.status]}
-              </Badge>
-            )}
           </div>
 
           <h3 className="text-sm font-semibold text-[var(--cn-text)] leading-snug">{f.title}</h3>
@@ -279,24 +337,34 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
             <p className="text-xs text-[var(--cn-text-secondary)]">{f.recommended_action}</p>
           </div>
 
-          {isInsufficient && (
-            <div className="px-3 py-2 rounded-md bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-xs text-amber-400">
-              ⚠ <strong>insufficient_data</strong> — metrics or cost data unavailable during analysis.
+          {/* Remediation action detail (executable only) */}
+          {isExecutable && f.remediation_action && (
+            <div className="text-xs text-[var(--cn-text-muted)]">
+              AWS action: <span className="font-mono text-indigo-300">{f.remediation_action}</span>
             </div>
           )}
 
+          {isInsufficient && (
+            <AlertBanner variant="warning">
+              <span>
+                <strong>Insufficient data</strong> — CloudWatch metrics or cost data were unavailable
+                during analysis. Evidence may be incomplete.
+              </span>
+            </AlertBanner>
+          )}
+
           {requestError && (
-            <div className="px-3 py-2 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-400">
-              {requestError}
-            </div>
+            <AlertBanner variant="error">{requestError}</AlertBanner>
           )}
         </div>
 
         {/* Right: savings + action */}
-        <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-start gap-3 shrink-0 lg:min-w-[150px]">
+        <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-start gap-3 shrink-0 lg:min-w-[160px]">
           <div className="text-right">
-            <div className={`text-base font-semibold font-mono whitespace-nowrap tabular-nums ${hasSavings ? 'text-emerald-400' : 'text-[var(--cn-text-muted)] text-sm'}`}>
-              {hasSavings ? `+${fmtSavings(f.estimated_monthly_savings, f.currency)}` : 'savings: —'}
+            <div className={`text-lg font-semibold font-mono whitespace-nowrap tabular-nums ${
+              hasSavings ? 'text-emerald-400' : 'text-[var(--cn-text-muted)] text-sm'
+            }`}>
+              {hasSavings ? `+${fmtSavings(f.estimated_monthly_savings, f.currency)}` : '—'}
             </div>
             {hasSavings && (
               <div className="text-[10px] text-[var(--cn-text-muted)]">est. monthly savings</div>
@@ -312,9 +380,30 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
       </div>
 
       {expanded && (
-        <div className="mt-4 pt-4 border-t border-[var(--cn-border)]">
-          <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider mb-2">Evidence</p>
-          <EvidencePanel evidence={f.evidence} />
+        <div className="mt-4 pt-4 border-t border-[var(--cn-border)] space-y-4">
+          <div>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider mb-2">
+              Evidence
+            </p>
+            <EvidencePanel evidence={f.evidence} />
+          </div>
+          {isExecutable && f.required_permissions && f.required_permissions.length > 0 && (
+            <div>
+              <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider mb-1">
+                Required IAM Permissions
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {f.required_permissions.map(p => (
+                  <code
+                    key={p}
+                    className="px-1.5 py-0.5 text-[10px] font-mono bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] rounded text-indigo-300"
+                  >
+                    {p}
+                  </code>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </Card>
@@ -322,7 +411,7 @@ function FindingCard({ finding: f, approval, onRequestApproval, isRequesting, re
 }
 
 // ---------------------------------------------------------------------------
-// Approval Review Card (Pending tab)
+// Approval Review Card (Requests tab)
 // ---------------------------------------------------------------------------
 
 const MEASUREMENT_STATUS_LABELS: Record<string, string> = {
@@ -340,7 +429,8 @@ function SavingsMeasurementSnippet({
   measurement?: SavingsMeasurementResponse
 }) {
   if (!measurement) return null
-  const statusLabel = MEASUREMENT_STATUS_LABELS[measurement.measurement_status] ?? measurement.measurement_status
+  const statusLabel =
+    MEASUREMENT_STATUS_LABELS[measurement.measurement_status] ?? measurement.measurement_status
   const basisLabel =
     measurement.measurement_basis === 'service_region_allocated'
       ? 'Service-region allocated'
@@ -351,12 +441,17 @@ function SavingsMeasurementSnippet({
   return (
     <div className="px-3 py-2 rounded-md bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-xs space-y-1">
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[var(--cn-text-muted)]">
-        <span>Measurement: <strong className="text-[var(--cn-text-secondary)]">{statusLabel}</strong></span>
+        <span>
+          Measurement: <strong className="text-[var(--cn-text-secondary)]">{statusLabel}</strong>
+        </span>
         {basisLabel && <span>Basis: {basisLabel}</span>}
       </div>
-      {measurement.measurement_status === 'measured' && measurement.realized_savings_monthly != null ? (
+      {measurement.measurement_status === 'measured' &&
+        measurement.realized_savings_monthly != null ? (
         <div className={`font-mono ${measurement.realized_savings_monthly >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-          Realized: {measurement.realized_savings_monthly >= 0 ? '+' : ''}{fmtSavings(measurement.realized_savings_monthly, measurement.currency)}
+          Realized:{' '}
+          {measurement.realized_savings_monthly >= 0 ? '+' : ''}
+          {fmtSavings(measurement.realized_savings_monthly, measurement.currency)}
         </div>
       ) : (
         <div className="text-[var(--cn-text-muted)]">Realized savings: not yet measured</div>
@@ -379,22 +474,17 @@ function ApprovalReviewCard({
   onViewDetails: () => void
 }) {
   const isPending = req.status === 'pending'
-  const isDirectExecuting = req.status === 'executing' && !isTerraformApproval(req)
-  const isTerraformActive =
-    isTerraformApproval(req) &&
-    req.status === 'approved' &&
-    req.iac_remediation_run &&
-    !['applied', 'failed', 'plan_failed'].includes(req.iac_remediation_run.status)
+  const isExecuting = req.status === 'executing'
 
   return (
     <Card>
       <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-2">
-          {/* Status + badges row */}
+          {/* Status + badges */}
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={STATUS_VARIANTS[req.status]}>
-              <span className={isDirectExecuting || isTerraformActive ? 'flex items-center gap-1.5' : ''}>
-                {(isDirectExecuting || isTerraformActive) && (
+              <span className={isExecuting ? 'flex items-center gap-1.5' : ''}>
+                {isExecuting && (
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
                 )}
                 {STATUS_LABELS[req.status]}
@@ -402,17 +492,18 @@ function ApprovalReviewCard({
             </Badge>
             <Badge variant="neutral">{req.rule_id}</Badge>
             <Badge variant="neutral">{req.region}</Badge>
-            <Badge variant="neutral">{executionModeLabel(req.execution_mode)}</Badge>
           </div>
 
           {/* Resource */}
           <div>
-            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Resource</p>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
+              Resource
+            </p>
             <p className="text-xs font-mono text-white break-all mt-0.5">{req.resource_id}</p>
             <p className="text-[11px] text-[var(--cn-text-muted)]">{req.resource_type}</p>
           </div>
 
-          {/* Meta row */}
+          {/* Meta */}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--cn-text-muted)]">
             <span>
               Requested by{' '}
@@ -421,23 +512,27 @@ function ApprovalReviewCard({
               </strong>
             </span>
             <span>·</span>
-            <span>{fmtDate(req.created_at)}</span>
+            <span title={req.created_at}>{timeAgo(req.created_at)}</span>
           </div>
 
-          {/* Rejection reason (if rejected) */}
+          {/* Rejection reason */}
           {req.status === 'rejected' && req.rejection_reason && (
             <div className="px-3 py-2 rounded-md bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-xs text-[var(--cn-text-secondary)]">
-              <span className="font-semibold text-[var(--cn-text-muted)]">Rejection reason: </span>
+              <span className="font-semibold text-[var(--cn-text-muted)]">Reason: </span>
               {req.rejection_reason}
             </div>
           )}
 
-          {/* Execution result (if executed/failed) */}
+          {/* Execution result */}
           {(req.status === 'executed' || req.status === 'failed') && req.execution_result && (
-            <div className={`px-3 py-2 rounded-md border text-xs ${req.status === 'executed' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}`}>
+            <div className={`px-3 py-2 rounded-md border text-xs ${
+              req.status === 'executed'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                : 'bg-red-500/10 border-red-500/30 text-red-400'
+            }`}>
               {req.status === 'executed'
-                ? `Completed at ${fmtDate((req.execution_result as any).executed_at)}`
-                : `Failed: ${(req.execution_result as any).error || 'Unknown error'}`}
+                ? `Completed ${fmtDateTime((req.execution_result as Record<string, unknown>).executed_at as string)}`
+                : `Failed: ${(req.execution_result as Record<string, unknown>).error || 'Unknown error'}`}
             </div>
           )}
           {req.status === 'executed' && <SavingsMeasurementSnippet measurement={measurement} />}
@@ -447,7 +542,9 @@ function ApprovalReviewCard({
         <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between lg:justify-start gap-3 shrink-0 lg:min-w-[150px]">
           <div className="text-right">
             <div className="text-base font-semibold font-mono whitespace-nowrap tabular-nums text-emerald-400">
-              {req.estimated_savings != null ? `+${fmtSavings(req.estimated_savings, req.currency)}` : '—'}
+              {req.estimated_savings != null
+                ? `+${fmtSavings(req.estimated_savings, req.currency)}`
+                : '—'}
             </div>
             {req.estimated_savings != null && (
               <div className="text-[10px] text-[var(--cn-text-muted)]">est. monthly savings</div>
@@ -461,15 +558,10 @@ function ApprovalReviewCard({
                 <Button variant="primary" size="sm" onClick={onApprove}>Approve</Button>
               </div>
             )}
-            {isDirectExecuting && (
+            {isExecuting && (
               <div className="flex items-center gap-1.5 text-xs text-sky-400 font-medium">
                 <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
-                Live AWS mutation…
-              </div>
-            )}
-            {isTerraformActive && req.iac_remediation_run && (
-              <div className="text-xs text-indigo-300 font-medium">
-                Remediation: {req.iac_remediation_run.status.replace(/_/g, ' ').toUpperCase()}
+                AWS execution in progress…
               </div>
             )}
             <Button variant="ghost" size="sm" onClick={onViewDetails}>
@@ -483,20 +575,25 @@ function ApprovalReviewCard({
 }
 
 // ---------------------------------------------------------------------------
-// Details Modal
+// Approval Details Modal
 // ---------------------------------------------------------------------------
 
 function ApprovalDetailsModal({
   req,
-  accountId,
   onClose,
 }: {
   req: ApprovalRequestResponse
-  accountId: number
   onClose: () => void
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+      {/*
+        The card has NO forced height — it shrink-wraps to its content.
+        The overlay (fixed inset-0 + flex items-center) centers it in the viewport.
+        The body uses max-h-[65vh] overflow-y-auto so it scrolls only when
+        content is genuinely tall (e.g. long execution_result / evidence).
+        Header and footer are naturally sized — no flex-col or flex-shrink needed.
+      */}
       <div
         className="cn-card max-w-lg w-full border border-[var(--cn-border-hover)] bg-[var(--cn-bg-card)]/98 shadow-2xl !p-0 overflow-hidden"
         onClick={e => e.stopPropagation()}
@@ -509,135 +606,160 @@ function ApprovalDetailsModal({
           </div>
           <button
             onClick={onClose}
-            className="text-[var(--cn-text-muted)] hover:text-white transition-colors text-lg leading-none cursor-pointer"
+            aria-label="Close"
+            className="text-[var(--cn-text-muted)] hover:text-white transition-colors p-1 rounded cursor-pointer"
           >
-            ✕
+            <svg className="w-4 h-4" viewBox="0 0 14 14" fill="currentColor">
+              <path d="M1.293 1.293a1 1 0 0 1 1.414 0L7 5.586l4.293-4.293a1 1 0 1 1 1.414 1.414L8.414 7l4.293 4.293a1 1 0 0 1-1.414 1.414L7 8.414l-4.293 4.293a1 1 0 0 1-1.414-1.414L5.586 7 1.293 2.707a1 1 0 0 1 0-1.414Z" />
+            </svg>
           </button>
         </div>
 
-        {/* Body */}
-        <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-          {/* Rule / action */}
+        {/* Body — natural height; scrolls only when content is genuinely tall */}
+        <div className="px-5 py-4 space-y-4 max-h-[65vh] overflow-y-auto">
           <div>
-            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Rule / Action</p>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
+              Rule / Action
+            </p>
             <p className="text-sm font-mono text-indigo-300 mt-0.5">{req.rule_id}</p>
           </div>
 
-          {/* Resource */}
           <div>
-            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Resource</p>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
+              Resource
+            </p>
             <p className="text-xs font-mono text-white break-all mt-0.5">{req.resource_id}</p>
             <p className="text-[11px] text-[var(--cn-text-muted)]">{req.resource_type} · {req.region}</p>
           </div>
 
           <div>
-            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Execution Method</p>
-            <p className="text-sm text-[var(--cn-text-secondary)] mt-0.5">{executionModeLabel(req.execution_mode)}</p>
-          </div>
-
-          {/* Impact */}
-          <div>
-            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Estimated Impact</p>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
+              Estimated Impact
+            </p>
             <p className={`text-sm font-mono mt-0.5 ${req.estimated_savings != null ? 'text-emerald-400' : 'text-[var(--cn-text-muted)]'}`}>
-              {req.estimated_savings != null ? `+${fmtSavings(req.estimated_savings, req.currency)} savings/mo` : 'Not available'}
+              {req.estimated_savings != null
+                ? `+${fmtSavings(req.estimated_savings, req.currency)} savings/mo`
+                : 'Not available'}
             </p>
           </div>
 
-          {/* Requester */}
           <div>
-            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Requested by</p>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
+              Requested by
+            </p>
             <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">
-              {req.requester ? `${req.requester.username} (${req.requester.email})` : `User #${req.requester_id}`}
-              {' '}· {fmtDate(req.created_at)}
+              {req.requester
+                ? `${req.requester.username} (${req.requester.email})`
+                : `User #${req.requester_id}`}
+              {' '}· <span title={req.created_at}>{fmtDateTime(req.created_at)}</span>
             </p>
           </div>
 
-          {/* Approver (if set) */}
           {req.approver_id && (
             <div>
               <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
                 {req.status === 'rejected' ? 'Rejected by' : 'Approved by'}
               </p>
               <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">
-                {req.approver ? `${req.approver.username} (${req.approver.email})` : `User #${req.approver_id}`}
-                {' '}· {fmtDate(req.approved_at ?? req.rejected_at)}
+                {req.approver
+                  ? `${req.approver.username} (${req.approver.email})`
+                  : `User #${req.approver_id}`}
+                {' '}·{' '}
+                <span title={req.approved_at ?? req.rejected_at ?? undefined}>
+                  {fmtDateTime(req.approved_at ?? req.rejected_at)}
+                </span>
               </p>
             </div>
           )}
 
-          {/* Rejection reason */}
           {req.rejection_reason && (
             <div>
-              <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Rejection Reason</p>
-              <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5 leading-relaxed">{req.rejection_reason}</p>
+              <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
+                Rejection Reason
+              </p>
+              <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5 leading-relaxed">
+                {req.rejection_reason}
+              </p>
             </div>
           )}
 
-          {isTerraformApproval(req) && req.iac_remediation_run && accountId > 0 && (
-            <ApprovalRemediationPanel accountId={accountId} summary={req.iac_remediation_run} />
-          )}
+          {req.execution_result && (() => {
+            const res = req.execution_result as Record<string, unknown>
+            const isSuccess = Boolean(res.success)
+            const isDryRun = Boolean(res.dry_run)
 
-          {/* Direct AWS execution result */}
-          {!isTerraformApproval(req) && req.execution_result && (() => {
-            const res = req.execution_result as any;
-            const isSuccess = res.success;
-            const isDryRun = res.dry_run;
-            
             return (
               <div className="space-y-2.5 bg-[var(--cn-bg-surface-elevated)] rounded-md border border-[var(--cn-border)] p-3">
-                <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">Execution</p>
-                
+                <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider">
+                  Execution Result
+                </p>
+
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-[var(--cn-text-muted)]">Mode:</span>
                     <div className="mt-0.5">
-                      <Badge variant={isDryRun ? "neutral" : "info"}>
-                        {isDryRun ? "Dry Run (Simulated)" : "Live AWS Mutation"}
+                      <Badge variant={isDryRun ? 'neutral' : 'info'}>
+                        {isDryRun ? 'Dry Run (Simulated)' : 'Live AWS Execution'}
                       </Badge>
                     </div>
                   </div>
                   <div>
-                    <span className="text-[var(--cn-text-muted)]">Status:</span>
+                    <span className="text-[var(--cn-text-muted)]">Outcome:</span>
                     <div className="mt-0.5">
-                      <Badge variant={isSuccess ? "success" : "error"}>
-                        {isSuccess ? "SUCCESS" : "FAILED"}
+                      <Badge variant={isSuccess ? 'success' : 'error'}>
+                        {isSuccess ? 'Success' : 'Failed'}
                       </Badge>
                     </div>
                   </div>
-                  {res.action && (
+                  {res.action != null && (
                     <div>
                       <span className="text-[var(--cn-text-muted)]">AWS Action:</span>
-                      <p className="font-mono text-[var(--cn-text-secondary)] mt-0.5">{res.action}</p>
+                      <p className="font-mono text-[var(--cn-text-secondary)] mt-0.5 break-all">
+                        {String(res.action)}
+                      </p>
                     </div>
                   )}
-                  {res.executed_at && (
+                  {res.executed_at != null && (
                     <div>
                       <span className="text-[var(--cn-text-muted)]">Executed At:</span>
-                      <p className="text-[var(--cn-text-secondary)] mt-0.5">{fmtDate(res.executed_at)}</p>
+                      <p className="text-[var(--cn-text-secondary)] mt-0.5">
+                        {fmtDateTime(String(res.executed_at))}
+                      </p>
                     </div>
                   )}
                 </div>
-                
-                {res.message && (
+
+                {isDryRun && (
+                  <p className="text-[10px] text-amber-400 pt-1.5 border-t border-[var(--cn-border)]">
+                    Dry-run mode — no AWS resources were modified.
+                  </p>
+                )}
+
+                {res.message != null && (
                   <div className="pt-1.5 border-t border-[var(--cn-border)] text-xs text-[var(--cn-text-secondary)] leading-relaxed">
-                    <span className="font-semibold text-[var(--cn-text-muted)] block mb-0.5">Execution Message:</span>
-                    {res.message}
+                    <span className="font-semibold text-[var(--cn-text-muted)] block mb-0.5">
+                      Message:
+                    </span>
+                    {String(res.message)}
                   </div>
                 )}
-                
-                {res.error && (
+
+                {res.error != null && (
                   <div className="pt-1.5 border-t border-[var(--cn-border)] text-xs text-red-400">
-                    <span className="font-semibold text-[var(--cn-text-muted)] block mb-0.5">Failure Reason:</span>
-                    {res.error}
+                    <span className="font-semibold text-[var(--cn-text-muted)] block mb-0.5">
+                      Failure Reason:
+                    </span>
+                    {String(res.error)}
                   </div>
                 )}
               </div>
-            );
+            )
           })()}
 
-          {/* Evidence */}
           <div>
-            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider mb-1">Supporting Evidence</p>
+            <p className="text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider mb-1">
+              Supporting Evidence
+            </p>
             <div className="bg-[var(--cn-bg-surface-elevated)] rounded-md p-3">
               <EvidencePanel evidence={req.evidence} />
             </div>
@@ -647,93 +769,6 @@ function ApprovalDetailsModal({
         {/* Footer */}
         <div className="px-5 py-3 border-t border-[var(--cn-border)] flex justify-end">
           <Button variant="secondary" size="sm" onClick={onClose}>Close</Button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Request approval (execution method)
-// ---------------------------------------------------------------------------
-
-function RequestApprovalModal({
-  finding,
-  onConfirm,
-  onCancel,
-  isLoading,
-  error,
-}: {
-  finding: OptimizationFinding
-  onConfirm: (mode: ApprovalExecutionMode) => void
-  onCancel: () => void
-  isLoading: boolean
-  error: string | null
-}) {
-  const supportsTerraform = TERRAFORM_IAC_APPROVAL_RULES.has(finding.rule_id)
-  const [mode, setMode] = useState<ApprovalExecutionMode>('direct_aws')
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="cn-card max-w-md w-full border border-[var(--cn-border-hover)] bg-[var(--cn-bg-card)]/98 shadow-2xl !p-5">
-        <h3 className="text-sm font-semibold text-white mb-1">Request Approval</h3>
-        <p className="text-xs text-[var(--cn-text-secondary)] mb-4">
-          Choose how this optimization should be executed after approval.
-        </p>
-
-        <div className="space-y-3 mb-4">
-          <label className="flex gap-2 cursor-pointer text-xs">
-            <input
-              type="radio"
-              name="execution_mode"
-              checked={mode === 'direct_aws'}
-              onChange={() => setMode('direct_aws')}
-            />
-            <span>
-              <strong className="text-white block">Direct AWS</strong>
-              <span className="text-[var(--cn-text-muted)]">Apply the optimization directly through AWS.</span>
-            </span>
-          </label>
-          {supportsTerraform && (
-            <label className="flex gap-2 cursor-pointer text-xs">
-              <input
-                type="radio"
-                name="execution_mode"
-                checked={mode === 'terraform_iac'}
-                onChange={() => setMode('terraform_iac')}
-              />
-              <span>
-                <strong className="text-white block">Terraform + GitHub PR</strong>
-                <span className="text-[var(--cn-text-muted)]">
-                  Generate a Terraform change and create a GitHub PR for review before applying.
-                </span>
-              </span>
-            </label>
-          )}
-        </div>
-
-        <div className="bg-[var(--cn-bg-surface-elevated)] rounded-md p-3 mb-4 text-xs space-y-1">
-          <div className="flex justify-between gap-2">
-            <span className="text-[var(--cn-text-muted)]">Rule</span>
-            <span className="font-mono text-indigo-300">{finding.rule_id}</span>
-          </div>
-          <div className="flex justify-between gap-2">
-            <span className="text-[var(--cn-text-muted)]">Method</span>
-            <span className="text-white">{executionModeLabel(mode)}</span>
-          </div>
-        </div>
-
-        {error && (
-          <div className="px-3 py-2 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-400 mb-3">
-            {error}
-          </div>
-        )}
-
-        <div className="flex justify-end gap-2.5">
-          <Button variant="secondary" size="sm" onClick={onCancel} disabled={isLoading}>Cancel</Button>
-          <Button variant="primary" size="sm" loading={isLoading} onClick={() => onConfirm(mode)}>
-            Submit Request
-          </Button>
         </div>
       </div>
     </div>
@@ -760,18 +795,12 @@ function ApproveModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="cn-card max-w-md w-full border border-[var(--cn-border-hover)] bg-[var(--cn-bg-card)]/98 shadow-2xl !p-5">
-        <h3 className="text-sm font-semibold text-white mb-1">Approve Optimization Request</h3>
-        {isTerraformApproval(req) ? (
-          <p className="text-xs text-indigo-300/90 mb-4 font-medium">
-            This will start Terraform + GitHub PR remediation. AWS is not mutated directly from CloudNova.
-          </p>
-        ) : (
-          <p className="text-xs text-amber-400/90 mb-4 font-medium">
-            ⚠ You are approving direct AWS execution. This will trigger a live AWS mutation automatically.
-          </p>
-        )}
+        <h3 className="text-sm font-semibold text-white mb-1">Approve Remediation Request</h3>
+        <p className="text-xs text-amber-400/90 mb-4 font-medium">
+          Approving this request authorises CloudNova to execute the remediation action against
+          the live AWS resource. The execution will be queued immediately.
+        </p>
 
-        {/* Details summary */}
         <div className="bg-[var(--cn-bg-surface-elevated)] rounded-md p-3 mb-4 space-y-2 text-xs">
           <div className="flex justify-between gap-2">
             <span className="text-[var(--cn-text-muted)]">Rule</span>
@@ -792,22 +821,20 @@ function ApproveModal({
           {req.estimated_savings != null && (
             <div className="flex justify-between gap-2">
               <span className="text-[var(--cn-text-muted)]">Est. Savings</span>
-              <span className="font-mono text-emerald-400">+{fmtSavings(req.estimated_savings, req.currency)}/mo</span>
+              <span className="font-mono text-emerald-400">
+                +{fmtSavings(req.estimated_savings, req.currency)}/mo
+              </span>
             </div>
           )}
-          <div className="flex justify-between gap-2">
-            <span className="text-[var(--cn-text-muted)]">Execution</span>
-            <span className="text-white">{executionModeLabel(req.execution_mode)}</span>
-          </div>
         </div>
 
         {error && (
-          <div className="px-3 py-2 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-400 mb-3">
+          <AlertBanner variant="error" onDismiss={() => {}}>
             {error}
-          </div>
+          </AlertBanner>
         )}
 
-        <div className="flex justify-end gap-2.5">
+        <div className="flex justify-end gap-2.5 mt-4">
           <Button variant="secondary" size="sm" onClick={onCancel} disabled={isLoading}>
             Cancel
           </Button>
@@ -818,7 +845,7 @@ function ApproveModal({
             disabled={isLoading}
             onClick={onConfirm}
           >
-            Approve Request
+            Approve & Queue Execution
           </Button>
         </div>
       </div>
@@ -858,22 +885,31 @@ function RejectModal({
       <div className="cn-card max-w-md w-full border border-[var(--cn-border-hover)] bg-[var(--cn-bg-card)]/98 shadow-2xl !p-5">
         <h3 className="text-sm font-semibold text-white mb-1">Reject Approval Request</h3>
         <p className="text-xs text-[var(--cn-text-secondary)] mb-3">
-          Rejecting <span className="font-mono text-white">{req.resource_id}</span> — rule <span className="font-mono text-indigo-300">{req.rule_id}</span>.
+          Rejecting{' '}
+          <span className="font-mono text-white">{req.resource_id}</span>{' '}
+          — rule{' '}
+          <span className="font-mono text-indigo-300">{req.rule_id}</span>.
         </p>
 
         <div className="mb-1">
-          <label className="block text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider mb-1">
+          <label
+            className="block text-[10px] font-semibold text-[var(--cn-text-muted)] uppercase tracking-wider mb-1"
+            htmlFor="rejection-reason"
+          >
             Rejection reason <span className="text-red-400">*</span>
           </label>
           <textarea
-            className="w-full h-24 p-2.5 bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-white text-xs rounded-md focus:outline-none focus:border-indigo-500 resize-none transition-colors"
+            id="rejection-reason"
+            className="w-full h-24 p-2.5 bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-white text-xs rounded-md focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 resize-none transition-colors"
             placeholder="Explain why this action is being rejected…"
             value={reason}
             maxLength={MAX_REASON_LENGTH}
             onChange={e => onReasonChange(e.target.value)}
           />
           <div className="flex justify-between mt-0.5">
-            <span className="text-[10px] text-[var(--cn-text-muted)]">Required · max {MAX_REASON_LENGTH} characters</span>
+            <span className="text-[10px] text-[var(--cn-text-muted)]">
+              Required · max {MAX_REASON_LENGTH} characters
+            </span>
             <span className={`text-[10px] font-mono ${charsLeft < 100 ? 'text-amber-400' : 'text-[var(--cn-text-muted)]'}`}>
               {charsLeft} remaining
             </span>
@@ -881,8 +917,8 @@ function RejectModal({
         </div>
 
         {error && (
-          <div className="px-3 py-2 rounded-md bg-red-500/10 border border-red-500/30 text-xs text-red-400 mb-3">
-            {error}
+          <div className="mt-3">
+            <AlertBanner variant="error">{error}</AlertBanner>
           </div>
         )}
 
@@ -906,7 +942,7 @@ function RejectModal({
 }
 
 // ---------------------------------------------------------------------------
-// Skeleton rows
+// Skeleton rows for audit table
 // ---------------------------------------------------------------------------
 
 function SkeletonRows({ count = 3, cols = 5 }: { count?: number; cols?: number }) {
@@ -949,17 +985,14 @@ const RecommendationsPage: React.FC = () => {
   const [approvalModal, setApprovalModal] = useState<ApprovalRequestResponse | null>(null)
   const [rejectModal, setRejectModal] = useState<ApprovalRequestResponse | null>(null)
   const [detailsModal, setDetailsModal] = useState<ApprovalRequestResponse | null>(null)
-  const [requestModalFinding, setRequestModalFinding] = useState<OptimizationFinding | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
 
-  // Per-finding inline error state
+  // Error state for dialogs
   const [findingErrors, setFindingErrors] = useState<Record<string, string>>({})
-
-  // Mutation error state for dialogs
   const [approveError, setApproveError] = useState<string | null>(null)
   const [rejectError, setRejectError] = useState<string | null>(null)
 
-  // Retest configuration state
+  // Retest configuration (feature flag from server)
   const [allowRetest, setAllowRetest] = useState(false)
   React.useEffect(() => {
     apiClient.getHealth()
@@ -1011,16 +1044,13 @@ const RecommendationsPage: React.FC = () => {
 
   const savingsByApprovalId = useMemo(() => {
     const map: Record<number, SavingsMeasurementResponse> = {}
-    savingsData?.measurements.forEach(m => {
-      map[m.approval_request_id] = m
-    })
+    savingsData?.measurements.forEach(m => { map[m.approval_request_id] = m })
     return map
   }, [savingsData])
 
-  // Build approvals map: key = `rule_id-resource_id` → most-relevant approval
+  // Build approvals map: key = `rule_id-resource_id` → highest-priority approval
   const approvalsMap = useMemo(() => {
     const map: Record<string, ApprovalRequestResponse> = {}
-    // Priority: executing > pending > others (latest)
     const priority = (s: string) =>
       s === 'executing' ? 0 : s === 'pending' ? 1 : s === 'executed' ? 2 : 3
     approvalsList.forEach(req => {
@@ -1059,12 +1089,14 @@ const RecommendationsPage: React.FC = () => {
     const q = searchTerm.toLowerCase()
     return allFindings
       .filter(f => {
-        const matchSearch = !q ||
+        const matchSearch =
+          !q ||
           f.resource_id.toLowerCase().includes(q) ||
           f.title.toLowerCase().includes(q) ||
           f.reason.toLowerCase().includes(q) ||
           f.service.toLowerCase().includes(q)
-        const matchService = selectedService === 'All' || f.service === selectedService
+        const matchService =
+          selectedService === 'All' || selectedService === '' || f.service === selectedService
         const matchRegion = selectedRegion === 'All' || f.region === selectedRegion
         const matchType = selectedResourceType === 'All' || f.resource_type === selectedResourceType
         const matchSeverity = selectedSeverity === 'All' || f.severity === selectedSeverity
@@ -1078,17 +1110,12 @@ const RecommendationsPage: React.FC = () => {
     const totalSavings = allFindings.reduce((s, f) => s + (f.estimated_monthly_savings ?? 0), 0)
     const currency = allFindings.find(f => f.currency)?.currency ?? 'USD'
     const hasSavings = allFindings.some(f => f.estimated_monthly_savings != null)
-    const bySvc: Record<string, number> = {}
-    allFindings.forEach(f => { bySvc[f.service] = (bySvc[f.service] ?? 0) + 1 })
-    const topSvc = Object.entries(bySvc).sort((a, b) => b[1] - a[1])[0]
-    return { criticalHigh, totalSavings, currency, hasSavings, topSvc }
+    const executableCount = allFindings.filter(f => f.remediation_supported).length
+    return { criticalHigh, totalSavings, currency, hasSavings, executableCount }
   }, [allFindings])
 
   // Handlers
-  const handleRequestApproval = useCallback(async (
-    f: OptimizationFinding,
-    executionMode: ApprovalExecutionMode = 'direct_aws',
-  ) => {
+  const handleRequestApproval = useCallback(async (f: OptimizationFinding) => {
     const key = `${f.rule_id}-${f.resource_id}`
     setFindingErrors(prev => ({ ...prev, [key]: '' }))
     try {
@@ -1101,9 +1128,7 @@ const RecommendationsPage: React.FC = () => {
         estimated_savings: f.estimated_monthly_savings,
         currency: f.currency ?? 'USD',
         evidence: f.evidence,
-        execution_mode: executionMode,
       })
-      setRequestModalFinding(null)
     } catch (err) {
       setFindingErrors(prev => ({
         ...prev,
@@ -1112,13 +1137,10 @@ const RecommendationsPage: React.FC = () => {
     }
   }, [createApprovalMutation, selectedAccountId])
 
-  const openRequestApproval = useCallback((f: OptimizationFinding) => {
-    if (TERRAFORM_IAC_APPROVAL_RULES.has(f.rule_id)) {
-      setRequestModalFinding(f)
-      return
-    }
-    handleRequestApproval(f, 'direct_aws')
-  }, [handleRequestApproval])
+  const openRequestApproval = useCallback(
+    (f: OptimizationFinding) => handleRequestApproval(f),
+    [handleRequestApproval]
+  )
 
   const handleApproveConfirm = useCallback(async () => {
     if (!approvalModal) return
@@ -1169,49 +1191,49 @@ const RecommendationsPage: React.FC = () => {
   return (
     <div className="cn-page animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[var(--cn-text)] tracking-tight">
-            Optimization & Approvals
-          </h1>
-          <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">
-            Deterministic resource recommendations with secure human-approval safety gates
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {connectedAccounts.length > 1 && (
-            <Select
-              value={selectedAccountId}
-              onChange={e => setSelectedAccountId(Number(e.target.value))}
+      <PageHeader
+        title="Optimization & Approvals"
+        subtitle="Deterministic resource recommendations with secure human-approval safety gates"
+        actions={
+          <div className="flex items-center gap-2">
+            {connectedAccounts.length > 1 && (
+              <Select
+                value={selectedAccountId}
+                onChange={e => setSelectedAccountId(Number(e.target.value))}
+              >
+                {connectedAccounts.map(a => (
+                  <option key={a.id} value={a.id}>{a.account_name || a.aws_account_id}</option>
+                ))}
+              </Select>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleRefresh}
+              loading={isFindingsFetching && activeTab === 'findings'}
             >
-              {connectedAccounts.map(a => (
-                <option key={a.id} value={a.id}>{a.account_name || a.aws_account_id}</option>
-              ))}
-            </Select>
-          )}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleRefresh}
-            loading={isFindingsFetching && activeTab === 'findings'}
-          >
-            Refresh
-          </Button>
-        </div>
-      </div>
+              Refresh
+            </Button>
+          </div>
+        }
+      />
 
       {/* Tabs */}
-      <div className="flex border-b border-[var(--cn-border)] mt-4">
+      <div className="flex gap-4 border-b border-[var(--cn-border)]">
         {([
           { id: 'findings', label: 'Findings' },
-          { id: 'requests', label: 'Approval Requests', badge: pendingCount > 0 ? pendingCount : null },
+          {
+            id: 'requests',
+            label: 'Approval Requests',
+            badge: pendingCount > 0 ? pendingCount : null,
+          },
           { id: 'history', label: 'Audit History' },
         ] as const).map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={[
-              'px-4 py-2 text-xs font-semibold -mb-px transition-colors cursor-pointer border-b-2 flex items-center gap-1.5',
+              'px-3 py-2.5 text-xs font-semibold -mb-px transition-colors cursor-pointer border-b-2 flex items-center gap-1.5 whitespace-nowrap',
               activeTab === tab.id
                 ? 'border-indigo-500 text-white'
                 : 'border-transparent text-[var(--cn-text-secondary)] hover:text-white',
@@ -1219,7 +1241,7 @@ const RecommendationsPage: React.FC = () => {
           >
             {tab.label}
             {'badge' in tab && tab.badge && (
-              <span className="px-1.5 py-0.5 text-[9px] font-bold bg-amber-500 text-black rounded-full leading-none">
+              <span className="px-1.5 py-0.5 text-[9px] font-bold bg-amber-500 text-black rounded-full leading-none min-w-[16px] text-center">
                 {tab.badge}
               </span>
             )}
@@ -1229,13 +1251,12 @@ const RecommendationsPage: React.FC = () => {
 
       {/* ──────────────────── FINDINGS TAB ──────────────────────────────── */}
       {activeTab === 'findings' && (
-        <div className="space-y-4 mt-4">
+        <div className="space-y-4 animate-fade-in">
           {isFindingsLoading ? (
-            <div className="animate-pulse space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {[...Array(4)].map((_, i) => <div key={i} className="h-24 bg-white/5 rounded-lg" />)}
-              </div>
-              {[...Array(3)].map((_, i) => <div key={i} className="h-36 bg-white/5 rounded-lg" />)}
+            <div className="space-y-4">
+              <StatGridSkeleton columns={4} />
+              <CardSkeleton lines={4} />
+              <CardSkeleton lines={3} />
             </div>
           ) : findingsError ? (
             <EmptyState
@@ -1250,33 +1271,37 @@ const RecommendationsPage: React.FC = () => {
                 <MetricCard
                   label="Total Findings"
                   value={allFindings.length}
-                  hint={filteredFindings.length !== allFindings.length
-                    ? `${filteredFindings.length} after filters`
-                    : 'All findings'}
+                  hint={
+                    filteredFindings.length !== allFindings.length
+                      ? `${filteredFindings.length} after filters`
+                      : 'All findings'
+                  }
                 />
                 <MetricCard
                   label="Critical / High"
                   value={summary.criticalHigh}
                   hint="Immediate action recommended"
-                  valueClassName={summary.criticalHigh > 0 ? 'text-red-400' : ''}
+                  valueIntent={summary.criticalHigh > 0 ? 'negative' : undefined}
                 />
                 <MetricCard
                   label="Est. Monthly Savings"
-                  value={summary.hasSavings
-                    ? `${summary.currency === 'USD' ? '$' : summary.currency}${summary.totalSavings.toFixed(2)}`
-                    : '—'}
+                  value={
+                    summary.hasSavings
+                      ? `${summary.currency === 'USD' ? '$' : summary.currency}${summary.totalSavings.toFixed(2)}`
+                      : '—'
+                  }
                   hint="Findings with cost data"
-                  valueClassName={summary.hasSavings ? 'text-emerald-400' : ''}
+                  valueIntent={summary.hasSavings ? 'positive' : undefined}
                 />
                 <MetricCard
-                  label="Top Service"
-                  value={summary.topSvc ? `${summary.topSvc[0].toUpperCase()} (${summary.topSvc[1]})` : '—'}
-                  hint="Most findings"
+                  label="Executable"
+                  value={summary.executableCount}
+                  hint="Support AWS remediation"
                 />
               </div>
 
               {/* Filters */}
-              <FilterToolbar>
+              <FilterToolbar collapseLabel="Filter Findings">
                 <div className="flex-1 min-w-[180px]">
                   <Input
                     placeholder="Search title, resource ID, or reason…"
@@ -1284,24 +1309,10 @@ const RecommendationsPage: React.FC = () => {
                     onChange={e => setSearchTerm(e.target.value)}
                   />
                 </div>
-                <div className="w-full sm:w-36">
+                <div className="w-full sm:w-44">
                   <Select value={selectedService} onChange={e => setSelectedService(e.target.value)}>
-                    {filterOptions.services.map(s => (
-                      <option key={s} value={s}>{s === 'All' ? 'All Services' : s}</option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="w-full sm:w-40">
-                  <Select value={selectedResourceType} onChange={e => setSelectedResourceType(e.target.value)}>
-                    {filterOptions.resourceTypes.map(t => (
-                      <option key={t} value={t}>{t === 'All' ? 'All Types' : t}</option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="w-full sm:w-36">
-                  <Select value={selectedRegion} onChange={e => setSelectedRegion(e.target.value)}>
-                    {filterOptions.regions.map(r => (
-                      <option key={r} value={r}>{r === 'All' ? 'All Regions' : r}</option>
+                    {ALL_SERVICES.map(s => (
+                      <option key={s.value} value={s.value || 'All'}>{s.label}</option>
                     ))}
                   </Select>
                 </div>
@@ -1318,16 +1329,31 @@ const RecommendationsPage: React.FC = () => {
                     <option value="info">Info</option>
                   </Select>
                 </div>
+                <div className="w-full sm:w-36">
+                  <Select value={selectedRegion} onChange={e => setSelectedRegion(e.target.value)}>
+                    {filterOptions.regions.map(r => (
+                      <option key={r} value={r}>{r === 'All' ? 'All Regions' : r}</option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="w-full sm:w-40">
+                  <Select
+                    value={selectedResourceType}
+                    onChange={e => setSelectedResourceType(e.target.value)}
+                  >
+                    {filterOptions.resourceTypes.map(t => (
+                      <option key={t} value={t}>{t === 'All' ? 'All Types' : t}</option>
+                    ))}
+                  </Select>
+                </div>
               </FilterToolbar>
 
               {/* Insufficient data notice */}
               {allFindings.some(f => f.confidence === 'insufficient_data') && (
-                <div className="flex items-start gap-2 px-3.5 py-2 rounded-lg bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)] text-xs text-[var(--cn-text-muted)]">
-                  <span className="text-amber-400 mt-0.5 shrink-0">⚠</span>
-                  <span>
-                    Some findings have <strong className="text-white">insufficient_data</strong> confidence — metrics or cost data were unavailable during analysis.
-                  </span>
-                </div>
+                <AlertBanner variant="warning">
+                  Some findings have <strong>insufficient data</strong> — CloudWatch metrics or
+                  cost data were unavailable during analysis. Evidence may be incomplete.
+                </AlertBanner>
               )}
 
               {/* Findings list */}
@@ -1339,7 +1365,11 @@ const RecommendationsPage: React.FC = () => {
                       ? 'Ensure inventory and cost data are synced, or this account is already optimized.'
                       : 'Adjust the filters above to broaden results.'
                   }
-                  action={allFindings.length === 0 ? { label: 'Sync Inventory', href: '/resources' } : undefined}
+                  action={
+                    allFindings.length === 0
+                      ? { label: 'Sync Inventory', href: '/resources' }
+                      : undefined
+                  }
                 />
               ) : (
                 <div className="space-y-3">
@@ -1366,10 +1396,12 @@ const RecommendationsPage: React.FC = () => {
 
       {/* ──────────────────── APPROVAL REQUESTS TAB ─────────────────────── */}
       {activeTab === 'requests' && (
-        <div className="space-y-4 mt-4 animate-fade-in">
+        <div className="space-y-4 animate-fade-in">
           {isApprovalsLoading ? (
-            <div className="animate-pulse space-y-3">
-              {[...Array(3)].map((_, i) => <div key={i} className="h-32 bg-white/5 rounded-lg" />)}
+            <div className="space-y-3">
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
             </div>
           ) : approvalsError ? (
             <EmptyState
@@ -1380,19 +1412,22 @@ const RecommendationsPage: React.FC = () => {
           ) : approvalsList.length === 0 ? (
             <EmptyState
               title="No approval requests yet"
-              description="Submit a finding for approval using the Request Approval button on the Findings tab."
+              description="Submit a finding for approval using the Request Approval button on the Findings tab. Only findings with remediation support can be submitted."
             />
           ) : (
             <>
               {/* Status summary bar */}
               <div className="flex flex-wrap gap-2 text-xs">
-                {(['pending', 'executing', 'executed', 'rejected', 'failed'] as const).map(s => {
+                {(['pending', 'executing', 'approved', 'executed', 'rejected', 'failed'] as const).map(s => {
                   const count = approvalsList.filter(r => r.status === s).length
                   if (count === 0) return null
                   return (
-                    <div key={s} className="flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)]">
+                    <div
+                      key={s}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--cn-bg-surface-elevated)] border border-[var(--cn-border)]"
+                    >
                       <Badge variant={STATUS_VARIANTS[s]}>{STATUS_LABELS[s]}</Badge>
-                      <span className="font-mono text-[var(--cn-text-muted)]">×{count}</span>
+                      <span className="font-mono text-[var(--cn-text-muted)] text-[11px]">×{count}</span>
                     </div>
                   )
                 })}
@@ -1405,7 +1440,11 @@ const RecommendationsPage: React.FC = () => {
                     req={req}
                     measurement={savingsByApprovalId[req.id]}
                     onApprove={() => { setApproveError(null); setApprovalModal(req) }}
-                    onReject={() => { setRejectError(null); setRejectionReason(''); setRejectModal(req) }}
+                    onReject={() => {
+                      setRejectError(null)
+                      setRejectionReason('')
+                      setRejectModal(req)
+                    }}
                     onViewDetails={() => setDetailsModal(req)}
                   />
                 ))}
@@ -1417,7 +1456,7 @@ const RecommendationsPage: React.FC = () => {
 
       {/* ──────────────────── AUDIT HISTORY TAB ─────────────────────────── */}
       {activeTab === 'history' && (
-        <div className="space-y-4 mt-4 animate-fade-in">
+        <div className="space-y-4 animate-fade-in">
           {isAuditLoading ? (
             <DataTable>
               <DataTableHead>
@@ -1456,8 +1495,8 @@ const RecommendationsPage: React.FC = () => {
               <DataTableBody>
                 {auditLogs.map((log: AuditLogResponse) => (
                   <DataTableRow key={log.id}>
-                    <DataTableCell className="whitespace-nowrap font-mono text-[11px] text-[var(--cn-text-secondary)]">
-                      {fmtDate(log.created_at)}
+                    <DataTableCell className="whitespace-nowrap text-xs text-[var(--cn-text-secondary)]">
+                      <span title={log.created_at}>{timeAgo(log.created_at)}</span>
                     </DataTableCell>
                     <DataTableCell>
                       <Badge variant={AUDIT_ACTION_VARIANTS[log.action]}>
@@ -1466,22 +1505,26 @@ const RecommendationsPage: React.FC = () => {
                     </DataTableCell>
                     <DataTableCell className="text-xs text-[var(--cn-text)]">
                       {log.user
-                        ? `${log.user.username}`
+                        ? log.user.username
                         : log.user_id
                           ? `User #${log.user_id}`
                           : 'System'}
                     </DataTableCell>
                     <DataTableCell className="font-mono text-xs text-[var(--cn-text-secondary)]">
-                      <div className="truncate max-w-[200px]">
-                        {(log.details as any).resource_id || `Request #${log.target_id}`}
+                      <div
+                        className="truncate max-w-[200px]"
+                        title={(log.details as Record<string, unknown>).resource_id as string}
+                      >
+                        {(log.details as Record<string, unknown>).resource_id as string ||
+                          `Request #${log.target_id}`}
                       </div>
                     </DataTableCell>
                     <DataTableCell className="text-xs text-[var(--cn-text-secondary)]">
                       <div className="truncate max-w-[300px]">
-                        {(log.details as any).reason
-                          || (log.details as any).message
-                          || (log.details as any).error
-                          || '—'}
+                        {(log.details as Record<string, unknown>).reason as string ||
+                          (log.details as Record<string, unknown>).message as string ||
+                          (log.details as Record<string, unknown>).error as string ||
+                          '—'}
                       </div>
                     </DataTableCell>
                   </DataTableRow>
@@ -1518,18 +1561,7 @@ const RecommendationsPage: React.FC = () => {
       {detailsModal && (
         <ApprovalDetailsModal
           req={detailsModal}
-          accountId={selectedAccountId}
           onClose={() => setDetailsModal(null)}
-        />
-      )}
-
-      {requestModalFinding && (
-        <RequestApprovalModal
-          finding={requestModalFinding}
-          onConfirm={(mode) => handleRequestApproval(requestModalFinding, mode)}
-          onCancel={() => setRequestModalFinding(null)}
-          isLoading={createApprovalMutation.isPending}
-          error={findingErrors[`${requestModalFinding.rule_id}-${requestModalFinding.resource_id}`] || null}
         />
       )}
     </div>

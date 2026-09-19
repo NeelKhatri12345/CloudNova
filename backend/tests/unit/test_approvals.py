@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 
 from app.core.auth_deps import get_current_active_user
 from app.main import app
-from app.models.enums import ApprovalExecutionMode, ApprovalStatus, AuditAction
+from app.models.enums import ApprovalStatus, AuditAction
 from app.schemas.approval import ApprovalRequestResponse
 from app.api.approvals import get_approval_service
 from app.api.audit import get_audit_service
@@ -56,7 +56,6 @@ def _make_req(**kwargs):
         currency="USD",
         evidence={"size_gb": 100},
         status=ApprovalStatus.PENDING,
-        execution_mode=ApprovalExecutionMode.DIRECT_AWS,
         rejection_reason=None,
         execution_result=None,
         approved_at=None,
@@ -74,7 +73,7 @@ def _response_from_req(req) -> ApprovalRequestResponse:
     payload = {
         name: getattr(req, name)
         for name in ApprovalRequestResponse.model_fields
-        if name not in ("iac_remediation_run", "requester", "approver")
+        if name not in ("requester", "approver")
     }
     return ApprovalRequestResponse.model_validate(payload)
 
@@ -425,13 +424,8 @@ class TestListApprovals:
         statuses = {r["status"] for r in body["requests"]}
         assert statuses == {"pending", "executed", "rejected"}
 
-    def test_list_returns_execution_mode_without_error(self, client):
-        """Regression: list endpoint must serialize direct_aws execution_mode (DB value form)."""
-        req = _make_req(
-            id=1,
-            status=ApprovalStatus.PENDING,
-            execution_mode=ApprovalExecutionMode.DIRECT_AWS,
-        )
+    def test_list_response_has_no_execution_mode_field(self, client):
+        req = _make_req(id=1, status=ApprovalStatus.PENDING)
         svc = MagicMock()
         svc.list_requests = AsyncMock(return_value=[req])
 
@@ -443,7 +437,7 @@ class TestListApprovals:
 
         resp = client.get(f"{_API}?account_id=42")
         assert resp.status_code == 200
-        assert resp.json()["requests"][0]["execution_mode"] == "direct_aws"
+        assert "execution_mode" not in resp.json()["requests"][0]
 
     def test_missing_account_id_returns_422(self, client):
         resp = client.get(_API)

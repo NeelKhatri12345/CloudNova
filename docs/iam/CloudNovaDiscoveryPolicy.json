@@ -1,0 +1,240 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EC2Discovery",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeVolumes",
+        "ec2:DescribeSnapshots",
+        "ec2:DescribeAddresses",
+        "ec2:DescribeNatGateways",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "ELBDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "elasticloadbalancing:DescribeLoadBalancers",
+        "elasticloadbalancing:DescribeTags"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "RDSDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBClusters"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "LambdaDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:ListFunctions",
+        "lambda:ListTags"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "DynamoDBDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:ListTables",
+        "dynamodb:DescribeTable",
+        "dynamodb:ListTagsOfResource"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "S3Discovery",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListAllMyBuckets",
+        "s3:GetBucketLocation",
+        "s3:GetBucketTagging",
+        "s3:GetLifecycleConfiguration"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "ECRDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:DescribeRepositories",
+        "ecr:ListImages",
+        "ecr:DescribeImages",
+        "ecr:ListTagsForResource"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "ECSDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "ecs:ListClusters",
+        "ecs:DescribeClusters",
+        "ecs:ListServices",
+        "ecs:DescribeServices"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "EKSDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "eks:ListClusters",
+        "eks:DescribeCluster"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "ElastiCacheDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "elasticache:DescribeReplicationGroups",
+        "elasticache:DescribeCacheClusters",
+        "elasticache:ListTagsForResource"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "KMSDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "kms:ListKeys",
+        "kms:DescribeKey",
+        "kms:ListResourceTags",
+        "kms:GetKeyRotationStatus"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "SNSDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "sns:ListTopics",
+        "sns:ListTagsForResource",
+        "sns:GetTopicAttributes"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "SQSDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:ListQueues",
+        "sqs:GetQueueAttributes",
+        "sqs:ListQueueTags"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "SecretsManagerDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:ListSecrets"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "CloudFrontDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:ListDistributions",
+        "cloudfront:ListTagsForResource"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "Route53Discovery",
+      "Effect": "Allow",
+      "Action": [
+        "route53:ListHostedZones",
+        "route53:ListTagsForResource"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "ACMDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "acm:ListCertificates",
+        "acm:ListTagsForCertificate"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "OpenSearchDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "es:ListDomainNames",
+        "es:DescribeDomains",
+        "es:ListTags"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "CloudWatchLogsDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups",
+        "logs:ListTagsLogGroup"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "CloudWatchMetrics",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:GetMetricStatistics"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "CostExplorer",
+      "Effect": "Allow",
+      "Action": [
+        "ce:GetCostAndUsage"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    },
+    {
+      "Sid": "STSIdentityValidation",
+      "Effect": "Allow",
+      "Action": [
+        "sts:GetCallerIdentity"
+      ],
+      "Resource": "*",
+      "Condition": {}
+    }
+  ]
+}

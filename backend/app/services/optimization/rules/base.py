@@ -98,6 +98,15 @@ def monthly_savings_from_record(
     return monthly, record.currency
 
 
+def _get_iam_meta(rule_id: str):
+    """Lazily import IAM registry to avoid circular imports."""
+    try:
+        from app.services.optimization.iam_permission_registry import get_rule_iam_metadata
+        return get_rule_iam_metadata(rule_id)
+    except Exception:
+        return None
+
+
 def build_finding(
     record: ResourceIntelligenceRecord,
     *,
@@ -111,6 +120,7 @@ def build_finding(
     estimated_monthly_savings: Optional[Decimal] = None,
     currency: Optional[str] = None,
 ) -> OptimizationFinding:
+    meta = _get_iam_meta(rule_id)
     return OptimizationFinding(
         account_id=record.account_id,
         aws_account_id=record.aws_account_id,
@@ -127,6 +137,9 @@ def build_finding(
         currency=currency,
         confidence=confidence,
         recommended_action=recommended_action,
+        remediation_supported=meta.remediation_supported if meta else False,
+        remediation_action=meta.remediation_action if meta else None,
+        required_permissions=list(meta.required_mutation_permissions) if meta else [],
     )
 
 
@@ -148,6 +161,7 @@ def build_inventory_finding(
     estimated_monthly_savings: Optional[Decimal] = None,
     currency: Optional[str] = None,
 ) -> OptimizationFinding:
+    meta = _get_iam_meta(rule_id)
     return OptimizationFinding(
         account_id=account_id,
         aws_account_id=aws_account_id,
@@ -164,4 +178,7 @@ def build_inventory_finding(
         currency=currency,
         confidence=confidence,
         recommended_action=recommended_action,
+        remediation_supported=meta.remediation_supported if meta else False,
+        remediation_action=meta.remediation_action if meta else None,
+        required_permissions=list(meta.required_mutation_permissions) if meta else [],
     )

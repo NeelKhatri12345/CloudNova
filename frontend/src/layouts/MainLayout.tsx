@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Outlet, NavLink, useNavigate, Link } from 'react-router-dom'
+import { Outlet, NavLink, useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth, useAwsAccounts } from '@hooks/index'
 import './MainLayout.css'
 
@@ -67,12 +67,21 @@ function NavIcon({ name }: { name: string }) {
   }
 }
 
+/** Derive the current page label from location for the mobile header. */
+function usePageTitle(): string {
+  const { pathname } = useLocation()
+  const all = [...NAV_ITEMS, ...SYSTEM_ITEMS]
+  const match = all.find(item => pathname === item.to || pathname.startsWith(item.to + '/'))
+  return match?.label ?? 'CloudNova'
+}
+
 const MainLayout: React.FC = () => {
   const navigate = useNavigate()
   const { logout, user } = useAuth()
   const { data: accountsData, isLoading: accountsLoading, isError: accountsError } = useAwsAccounts()
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
+  const pageTitle = usePageTitle()
 
   const connectedCount = accountsData?.total ?? 0
   const connectionStatusTitle = accountsLoading
@@ -102,7 +111,7 @@ const MainLayout: React.FC = () => {
 
   const renderNav = (onNavigate?: () => void) => (
     <>
-      <div className="cn-nav-section-label">Main Menu</div>
+      <div className="cn-nav-section-label">Navigation</div>
       {NAV_ITEMS.map((item) => (
         <NavLink key={item.to} to={item.to} className={navLinkClass} onClick={onNavigate}>
           <NavIcon name={item.icon} />
@@ -132,7 +141,15 @@ const MainLayout: React.FC = () => {
 
         <div className="shrink-0 pb-3 mt-auto">
           <div className="cn-sidebar-status">
-            <span className={`cn-sidebar-status-dot ${accountsError ? 'cn-sidebar-status-dot-error' : connectedCount > 0 ? '' : 'cn-sidebar-status-dot-idle'}`} />
+            <span
+              className={`cn-sidebar-status-dot ${
+                accountsError
+                  ? 'cn-sidebar-status-dot-error'
+                  : connectedCount > 0
+                    ? ''
+                    : 'cn-sidebar-status-dot-idle'
+              }`}
+            />
             <div className="min-w-0">
               <p className="cn-sidebar-status-title truncate">{connectionStatusTitle}</p>
               <p className="cn-sidebar-status-sub truncate">{connectionStatusSub}</p>
@@ -144,20 +161,52 @@ const MainLayout: React.FC = () => {
       {/* Mobile Drawer */}
       {isMobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsMobileOpen(false)} />
-          <aside className="relative flex flex-col w-[250px] bg-[var(--cn-bg-sidebar)] border-r border-[var(--cn-border)] h-full z-10 animate-slide-in">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setIsMobileOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative flex flex-col w-[260px] bg-[var(--cn-bg-sidebar)] border-r border-[var(--cn-border)] h-full z-10 animate-slide-in">
             <div className="cn-sidebar-brand justify-between">
-              <Link to="/dashboard" className="flex items-center gap-2.5 no-underline" onClick={() => setIsMobileOpen(false)}>
+              <Link
+                to="/dashboard"
+                className="flex items-center gap-2.5 no-underline"
+                onClick={() => setIsMobileOpen(false)}
+              >
                 <div className="cn-sidebar-logo">CN</div>
                 <div className="cn-sidebar-title">CloudNova</div>
               </Link>
-              <button onClick={() => setIsMobileOpen(false)} className="text-[var(--cn-text-muted)] hover:text-white p-1 cursor-pointer">
+              <button
+                onClick={() => setIsMobileOpen(false)}
+                className="text-[var(--cn-text-muted)] hover:text-white p-1.5 rounded-md hover:bg-white/[0.06] transition-colors cursor-pointer"
+                aria-label="Close navigation"
+              >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 overflow-y-auto">{renderNav(() => setIsMobileOpen(false))}</nav>
+            <nav className="flex-1 px-3 py-4 overflow-y-auto">
+              {renderNav(() => setIsMobileOpen(false))}
+            </nav>
+            {/* Status at bottom of mobile drawer */}
+            <div className="shrink-0 pb-3">
+              <div className="cn-sidebar-status">
+                <span
+                  className={`cn-sidebar-status-dot ${
+                    accountsError
+                      ? 'cn-sidebar-status-dot-error'
+                      : connectedCount > 0
+                        ? ''
+                        : 'cn-sidebar-status-dot-idle'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <p className="cn-sidebar-status-title truncate">{connectionStatusTitle}</p>
+                  <p className="cn-sidebar-status-sub truncate">{connectionStatusSub}</p>
+                </div>
+              </div>
+            </div>
           </aside>
         </div>
       )}
@@ -165,20 +214,33 @@ const MainLayout: React.FC = () => {
       {/* Main Workspace */}
       <div className="app-main">
         <header className="app-header">
-          {/* Left: Mobile hamburger menu button */}
-          <div className="flex items-center gap-3">
+          {/* Left: hamburger (mobile) + page title */}
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setIsMobileOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg text-[var(--cn-text-secondary)] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="lg:hidden p-2 -ml-1.5 rounded-lg text-[var(--cn-text-secondary)] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
               aria-label="Open navigation"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
+
+            {/* Page title — visible on mobile, hidden on desktop (sidebar shows nav) */}
+            <span className="lg:hidden text-sm font-semibold text-[var(--cn-text)] truncate">
+              {pageTitle}
+            </span>
+
+            {/* CloudNova wordmark — desktop only, when sidebar exists */}
+            <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-[var(--cn-text-muted)] font-medium select-none">
+              <svg className="w-3.5 h-3.5 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+              </svg>
+              AWS FinOps Platform
+            </span>
           </div>
 
-          {/* Right: Redesigned Profile section */}
+          {/* Right: User dropdown */}
           <div className="relative shrink-0">
             <button
               onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
@@ -186,20 +248,19 @@ const MainLayout: React.FC = () => {
               aria-expanded={isUserMenuOpen}
               aria-haspopup="true"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-purple-600 to-violet-700 flex items-center justify-center text-white text-xs font-bold tracking-tight shadow-sm ring-1 ring-white/10">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 via-purple-600 to-violet-700 flex items-center justify-center text-white text-xs font-bold tracking-tight shadow-sm ring-1 ring-white/10 shrink-0">
                 {userInitials}
               </div>
               <div className="hidden sm:flex flex-col text-left">
-                <span className="text-xs font-semibold text-[var(--cn-text)] leading-tight group-hover:text-white transition-colors">
+                <span className="text-xs font-semibold text-[var(--cn-text)] leading-tight">
                   {user?.username || 'User'}
                 </span>
-                <span className="text-[10px] text-emerald-400 font-medium flex items-center gap-1 leading-tight">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span className="text-[10px] text-emerald-400 font-medium leading-tight">
                   Active
                 </span>
               </div>
               <svg
-                className={`w-3.5 h-3.5 text-[var(--cn-text-muted)] group-hover:text-[var(--cn-text-secondary)] transition-transform duration-200 ${isUserMenuOpen ? 'rotate-180' : ''}`}
+                className={`hidden sm:block w-3.5 h-3.5 text-[var(--cn-text-muted)] transition-transform duration-200 ${isUserMenuOpen ? 'rotate-180' : ''}`}
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -213,18 +274,22 @@ const MainLayout: React.FC = () => {
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setIsUserMenuOpen(false)} />
                 <div className="absolute right-0 mt-2 w-64 cn-card shadow-2xl z-50 animate-fade-in !p-0 overflow-hidden border border-[var(--cn-border-hover)] bg-[var(--cn-bg-card)]/95 backdrop-blur-xl">
-                  {/* User Profile Header */}
+                  {/* User info header */}
                   <div className="p-3.5 border-b border-[var(--cn-border)] bg-white/[0.02]">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-500 via-purple-600 to-violet-700 flex items-center justify-center text-white text-sm font-bold tracking-tight shrink-0 shadow-sm ring-1 ring-white/10">
+                      <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 via-purple-600 to-violet-700 flex items-center justify-center text-white text-sm font-bold tracking-tight shrink-0 shadow-sm ring-1 ring-white/10">
                         {userInitials}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-[var(--cn-text)] truncate">{user?.username || 'User'}</p>
-                        <p className="text-[11px] text-[var(--cn-text-muted)] truncate">{user?.email || 'user@cloudnova.io'}</p>
-                        <div className="flex items-center gap-1 mt-1">
+                        <p className="text-xs font-semibold text-[var(--cn-text)] truncate">
+                          {user?.username || 'User'}
+                        </p>
+                        <p className="text-[11px] text-[var(--cn-text-muted)] truncate">
+                          {user?.email || '—'}
+                        </p>
+                        <div className="flex items-center gap-1 mt-0.5">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          <span className="text-[10px] text-emerald-400 font-medium">Active Session</span>
+                          <span className="text-[10px] text-emerald-400 font-medium">Active session</span>
                         </div>
                       </div>
                     </div>
@@ -247,10 +312,7 @@ const MainLayout: React.FC = () => {
 
                   <div className="p-1.5 border-t border-[var(--cn-border)]">
                     <button
-                      onClick={() => {
-                        setIsUserMenuOpen(false)
-                        handleLogout()
-                      }}
+                      onClick={() => { setIsUserMenuOpen(false); handleLogout() }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-md transition-colors cursor-pointer"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.75">

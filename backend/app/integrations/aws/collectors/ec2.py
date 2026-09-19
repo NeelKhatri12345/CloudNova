@@ -27,6 +27,14 @@ class EC2Collector(BaseCollector):
                     # EC2 DescribeInstances does not return an ARN directly;
                     # construct it from the account ID embedded in the instance ID.
                     # The account ID is derived at the service layer from aws_account_id.
+                    # Collect attached EBS volumes from BlockDeviceMappings.
+                    # DescribeInstances returns these inline; no extra API call needed.
+                    block_devices = inst.get("BlockDeviceMappings", [])
+                    attached_volume_ids = [
+                        bdm["Ebs"]["VolumeId"]
+                        for bdm in block_devices
+                        if bdm.get("Ebs", {}).get("VolumeId")
+                    ]
                     resources.append(
                         InventoryResource(
                             resource_id=inst["InstanceId"],
@@ -47,6 +55,9 @@ class EC2Collector(BaseCollector):
                                 "subnet_id": inst.get("SubnetId"),
                                 "platform": inst.get("PlatformDetails"),
                                 "architecture": inst.get("Architecture"),
+                                # EBS attachment evidence (required by Ec2StoppedWithEbsRule)
+                                "attached_volume_count": len(attached_volume_ids),
+                                "attached_volume_ids": attached_volume_ids,
                             },
                         )
                     )

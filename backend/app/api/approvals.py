@@ -66,7 +66,6 @@ async def create_approval_request(
             estimated_savings=body.estimated_savings,
             currency=body.currency,
             evidence=body.evidence,
-            execution_mode=body.execution_mode,
         )
         return await service.to_response(req)
     except ValueError as exc:

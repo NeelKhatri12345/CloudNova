@@ -38,6 +38,16 @@ CE_SERVICE_TO_INVENTORY: Dict[str, str] = {
     "Amazon Kinesis": "kinesis",
     "AWS Secrets Manager": "secretsmanager",
     "AWS Key Management Service": "kms",
+    # ECR
+    "Amazon Elastic Container Registry": "ecr",
+    "Amazon ECR": "ecr",
+    # OpenSearch
+    "Amazon OpenSearch Service": "opensearch",
+    "Amazon Elasticsearch Service": "opensearch",
+    "Amazon ES": "opensearch",
+    # CloudWatch
+    "Amazon CloudWatch": "cloudwatch",
+    "AmazonCloudWatch": "cloudwatch",
 }
 
 # Fallback substring rules evaluated when no exact CE name match exists.
@@ -61,6 +71,10 @@ _CE_SUBSTRING_RULES: Tuple[Tuple[str, str], ...] = (
     ("kinesis", "kinesis"),
     ("secrets manager", "secretsmanager"),
     ("key management service", "kms"),
+    ("elastic container registry", "ecr"),
+    ("opensearch", "opensearch"),
+    ("elasticsearch", "opensearch"),
+    ("cloudwatch", "cloudwatch"),
 )
 
 

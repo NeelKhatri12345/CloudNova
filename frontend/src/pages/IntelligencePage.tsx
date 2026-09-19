@@ -17,6 +17,9 @@ import {
   MetricCard,
   EmptyState,
   AlertBanner,
+  PageHeader,
+  TableSkeleton,
+  StatGridSkeleton,
 } from '@components/ui'
 
 // ---------------------------------------------------------------------------
@@ -55,12 +58,11 @@ function serviceBadgeVariant(svc: string) {
   return SERVICE_BADGE_MAP[svc.toLowerCase()] ?? 'neutral'
 }
 
-/** Apply scope filter (client-side — intelligence endpoint has no scope param) */
 function matchesScope(r: ResourceIntelligenceRecord, scope: ResourceScope): boolean {
   const isDefault = Boolean(r.metadata?.is_default) || Boolean(r.metadata?.is_aws_managed)
   if (scope === 'user') return !isDefault
   if (scope === 'default') return isDefault
-  return true // 'all'
+  return true
 }
 
 // ---------------------------------------------------------------------------
@@ -71,7 +73,6 @@ const IntelligencePage: React.FC = () => {
   const { data: accountsData } = useAwsAccounts()
   const connectedAccounts = accountsData?.accounts ?? []
 
-  // ── filter state ──────────────────────────────────────────────────────────
   const [selectedAccountId, setSelectedAccountId] = useState<number>(0)
   const [resourceScope, setResourceScope] = useState<ResourceScope>('user')
   const [searchTerm, setSearchTerm] = useState('')
@@ -81,7 +82,6 @@ const IntelligencePage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1)
   const ITEMS_PER_PAGE = 10
 
-  // Auto-select first account
   React.useEffect(() => {
     if (connectedAccounts.length === 0) return
     if (selectedAccountId === 0 || !connectedAccounts.some((a) => a.id === selectedAccountId)) {
@@ -89,12 +89,10 @@ const IntelligencePage: React.FC = () => {
     }
   }, [connectedAccounts, selectedAccountId])
 
-  // ── data fetching ─────────────────────────────────────────────────────────
   const { data, isLoading, isFetching, error, refetch } = useResourceIntelligence({
     accountId: selectedAccountId,
   })
 
-  // ── derived filter options ────────────────────────────────────────────────
   const allRecords = data?.resources ?? []
 
   const filterOptions = useMemo(() => {
@@ -113,7 +111,6 @@ const IntelligencePage: React.FC = () => {
     }
   }, [allRecords])
 
-  // ── filtered list (client-side) ───────────────────────────────────────────
   const filtered = useMemo(() => {
     const q = searchTerm.toLowerCase()
     return allRecords.filter((r) => {
@@ -134,27 +131,28 @@ const IntelligencePage: React.FC = () => {
     setCurrentPage(1)
   }, [searchTerm, selectedService, selectedRegion, selectedResourceType, resourceScope, selectedAccountId])
 
-  // ── summary cards ─────────────────────────────────────────────────────────
   const summary = useMemo(() => {
     const withCost = filtered.filter((r) => r.cost !== null).length
     const withMetrics = filtered.filter(
-      (r) => r.metrics.status === 'available' && r.metrics.metrics_with_data.length > 0,
+      (r) => r.metrics.status === 'available' && r.metrics.metrics_with_data.length > 0
     ).length
     const totalCost = filtered.reduce((acc, r) => acc + (r.cost ?? 0), 0)
     const currency = filtered.find((r) => r.currency)?.currency ?? 'USD'
     return { withCost, withMetrics, totalCost, currency }
   }, [filtered])
 
-  // ── pagination ────────────────────────────────────────────────────────────
   const totalItems = filtered.length
   const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE)
   const startIdx = (currentPage - 1) * ITEMS_PER_PAGE
   const paginated = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE)
 
-  // ── loading / error states ────────────────────────────────────────────────
   if (connectedAccounts.length === 0 && !isLoading) {
     return (
       <div className="cn-page">
+        <PageHeader
+          title="Resource Intelligence"
+          subtitle="Unified resource inventory with cost allocation and CloudWatch metrics"
+        />
         <EmptyState
           title="No AWS accounts connected"
           description="Connect an AWS account from the AWS Accounts page to begin resource intelligence."
@@ -165,11 +163,13 @@ const IntelligencePage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="cn-page animate-pulse">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[...Array(4)].map((_, i) => <div key={i} className="h-24 bg-white/5 rounded-lg" />)}
-        </div>
-        <div className="h-96 bg-white/5 rounded-lg" />
+      <div className="cn-page">
+        <PageHeader
+          title="Resource Intelligence"
+          subtitle="Unified resource inventory with cost allocation and CloudWatch metrics"
+        />
+        <StatGridSkeleton columns={4} />
+        <TableSkeleton rows={8} columns={6} />
       </div>
     )
   }
@@ -177,9 +177,16 @@ const IntelligencePage: React.FC = () => {
   if (error) {
     return (
       <div className="cn-page">
+        <PageHeader
+          title="Resource Intelligence"
+          subtitle="Unified resource inventory with cost allocation and CloudWatch metrics"
+        />
         <EmptyState
           title="Unable to load resource intelligence"
-          description={getApiErrorMessage(error, 'Could not load intelligence data. Ensure AWS cost data has been synced.')}
+          description={getApiErrorMessage(
+            error,
+            'Could not load intelligence data. Ensure AWS cost data has been synced.'
+          )}
           action={{ label: 'Retry', onClick: () => refetch() }}
         />
       </div>
@@ -189,46 +196,58 @@ const IntelligencePage: React.FC = () => {
   return (
     <div className="cn-page animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[var(--cn-text)] tracking-tight">Resource Intelligence</h1>
-          <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">Unified resource inventory with cost allocation and CloudWatch metrics</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => refetch()} loading={isFetching}>
-            Refresh
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Resource Intelligence"
+        subtitle="Unified resource inventory with cost allocation and CloudWatch metrics"
+      />
 
-      {/* Cost note */}
+      {/* Allocated cost explanation — user-friendly, not developer-debug */}
       <AlertBanner variant="info">
         <span>
-          <strong>Allocated cost</strong> — costs are equally shared from the matched
-          AWS service + region pool. This is <em>not</em> per-resource billing data.
+          <strong>Allocated cost</strong> — costs shown are equally shared from the matched
+          AWS service + region cost pool. This is not per-resource billing data from AWS.
           {data && (
-            <> Window: {data.cost_start_date} → {data.cost_end_date}.</>
+            <>
+              {' '}Cost window: <span className="font-mono">{data.cost_start_date}</span> →{' '}
+              <span className="font-mono">{data.cost_end_date}</span>.
+            </>
           )}
         </span>
       </AlertBanner>
 
-      {/* Summary cards */}
+      {/* Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <MetricCard label="Resources" value={filtered.length} hint="Matching current filters" />
-        <MetricCard label="With Cost" value={summary.withCost} hint="Have allocated cost data" />
-        <MetricCard label="With Metrics" value={summary.withMetrics} hint="Have CloudWatch data" />
+        <MetricCard
+          label="Resources"
+          value={filtered.length}
+          hint="Matching current filters"
+        />
+        <MetricCard
+          label="With Cost"
+          value={summary.withCost}
+          hint="Have allocated cost data"
+        />
+        <MetricCard
+          label="With Metrics"
+          value={summary.withMetrics}
+          hint="Have CloudWatch data"
+        />
         <MetricCard
           label="Total Allocated"
-          value={summary.withCost > 0 ? `${summary.currency === 'USD' ? '$' : summary.currency}${summary.totalCost.toFixed(2)}` : '—'}
+          value={
+            summary.withCost > 0
+              ? `${summary.currency === 'USD' ? '$' : summary.currency}${summary.totalCost.toFixed(2)}`
+              : '—'
+          }
           hint={`${data?.cost_start_date ?? ''} – ${data?.cost_end_date ?? ''}`}
         />
       </div>
 
       {/* Filters */}
-      <FilterToolbar>
+      <FilterToolbar collapseLabel="Filter Intelligence">
         <div className="flex-1 min-w-[180px]">
           <Input
-            placeholder="Search by ID or type…"
+            placeholder="Search by ID, type, or service…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -258,7 +277,10 @@ const IntelligencePage: React.FC = () => {
         </div>
 
         <div className="w-full sm:w-40">
-          <Select value={selectedResourceType} onChange={(e) => setSelectedResourceType(e.target.value)}>
+          <Select
+            value={selectedResourceType}
+            onChange={(e) => setSelectedResourceType(e.target.value)}
+          >
             {filterOptions.resourceTypes.map((t) => (
               <option key={t} value={t}>{t === 'All' ? 'All Types' : t}</option>
             ))}
@@ -285,7 +307,13 @@ const IntelligencePage: React.FC = () => {
           </Select>
         </div>
 
-        <Button variant="secondary" size="md" onClick={() => refetch()} loading={isFetching}>
+        <Button
+          variant="secondary"
+          size="md"
+          onClick={() => refetch()}
+          loading={isFetching}
+          aria-label="Refresh intelligence data"
+        >
           Refresh
         </Button>
       </FilterToolbar>
@@ -334,10 +362,20 @@ const IntelligencePage: React.FC = () => {
               {startIdx + 1}–{Math.min(startIdx + ITEMS_PER_PAGE, totalItems)} of {totalItems}
             </span>
             <div className="flex items-center gap-1.5">
-              <Button variant="secondary" size="sm" onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))} disabled={currentPage === 1}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                disabled={currentPage === 1}
+              >
                 Previous
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))} disabled={currentPage === totalPages}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                disabled={currentPage === totalPages}
+              >
                 Next
               </Button>
             </div>
@@ -367,7 +405,10 @@ function IntelligenceRow({ record: r }: { record: ResourceIntelligenceRecord }) 
 
       {/* Resource */}
       <DataTableCell className="min-w-0 max-w-xs">
-        <p className="font-medium font-mono text-xs truncate" title={r.resource_id}>
+        <p
+          className="font-medium font-mono text-xs truncate"
+          title={r.resource_id}
+        >
           {r.resource_id}
         </p>
         {typeof r.metadata?.name === 'string' && r.metadata.name && (
@@ -402,7 +443,12 @@ function IntelligenceRow({ record: r }: { record: ResourceIntelligenceRecord }) 
           <span className="text-[var(--cn-text-muted)]">—</span>
         )}
         {r.cost_detail.resources_in_pool && r.cost_detail.resources_in_pool > 1 && (
-          <p className="text-[10px] text-[var(--cn-text-muted)]">÷ {r.cost_detail.resources_in_pool} resources</p>
+          <p
+            className="text-[10px] text-[var(--cn-text-muted)]"
+            title={`Cost shared equally across ${r.cost_detail.resources_in_pool} resources in this pool`}
+          >
+            ÷ {r.cost_detail.resources_in_pool}
+          </p>
         )}
       </DataTableCell>
 
@@ -432,12 +478,18 @@ function IntelligenceRow({ record: r }: { record: ResourceIntelligenceRecord }) 
               <span
                 key={m}
                 className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/15 text-indigo-300 font-mono"
+                title={m}
               >
-                {m}
+                {m.length > 14 ? m.slice(0, 14) + '…' : m}
               </span>
             ))}
             {metricsData.length > 3 && (
-              <span className="text-[10px] text-[var(--cn-text-muted)]">+{metricsData.length - 3}</span>
+              <span
+                className="text-[10px] text-[var(--cn-text-muted)]"
+                title={metricsData.slice(3).join(', ')}
+              >
+                +{metricsData.length - 3}
+              </span>
             )}
           </div>
         )}

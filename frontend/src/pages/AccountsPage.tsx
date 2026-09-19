@@ -18,11 +18,12 @@ import {
   Select,
   AlertBanner,
   SectionHeader,
+  PageHeader,
   EmptyState,
+  CardSkeleton,
 } from '@components/ui'
 import { getDefaultAwsRegion } from '@/utils/userPreferences'
 import { getApiErrorMessage, getAwsSyncErrorMessage, formatSyncErrors } from '@/utils/apiError'
-import TerraformBindingPanel from '@components/TerraformBindingPanel'
 
 const AccountsPage: React.FC = () => {
   const queryClient = useQueryClient()
@@ -40,7 +41,12 @@ const AccountsPage: React.FC = () => {
   } | null>(null)
   const [syncStage, setSyncStage] = useState('Syncing inventory across AWS regions…')
 
-  const { data, isLoading: isAccountsLoading, error: accountsError, refetch: refetchAccounts } = useAwsAccounts()
+  const {
+    data,
+    isLoading: isAccountsLoading,
+    error: accountsError,
+    refetch: refetchAccounts,
+  } = useAwsAccounts()
 
   const isInventorySyncing = syncFeedback?.loading && syncFeedback.type === 'inventory'
 
@@ -57,23 +63,25 @@ const AccountsPage: React.FC = () => {
     ]
 
     const timers = stages.map((stage) =>
-      setTimeout(() => {
-        setSyncStage(stage.text)
-      }, stage.delay)
+      setTimeout(() => setSyncStage(stage.text), stage.delay)
     )
 
-    return () => {
-      timers.forEach((t) => clearTimeout(t))
-    }
+    return () => { timers.forEach((t) => clearTimeout(t)) }
   }, [isInventorySyncing])
 
-  const connectMutation = useMutation<AWSAccountConnectResponse, Error, { role_arn: string; region: string }>({
+  const connectMutation = useMutation<
+    AWSAccountConnectResponse,
+    Error,
+    { role_arn: string; region: string }
+  >({
     mutationFn: (body) =>
       apiClient.post<AWSAccountConnectResponse>('/api/v1/aws/connect', body, {
         timeout: API_TIMEOUT_AWS_CONNECT,
       }),
     onSuccess: (res) => {
-      setFormSuccess(`Connected AWS Account ${res.account_id}${res.alias ? ` (${res.alias})` : ''}`)
+      setFormSuccess(
+        `Connected AWS Account ${res.account_id}${res.alias ? ` (${res.alias})` : ''}`
+      )
       setRoleArn('')
       setRegion(getDefaultAwsRegion())
       queryClient.invalidateQueries({ queryKey: ['aws-accounts'] })
@@ -111,7 +119,7 @@ const AccountsPage: React.FC = () => {
       apiClient.post<InventorySyncResponse>(
         '/api/v1/inventory/sync',
         { account_id: accountId },
-        { timeout: API_TIMEOUT_AWS_SYNC },
+        { timeout: API_TIMEOUT_AWS_SYNC }
       ),
     onSuccess: (res, accountId) => {
       const summary = `Inventory synchronized across ${res.regions_scanned} region${res.regions_scanned !== 1 ? 's' : ''} — ${res.total_resources} resources (Created: ${res.created}, Updated: ${res.updated}, Deleted: ${res.deleted}).`
@@ -145,7 +153,7 @@ const AccountsPage: React.FC = () => {
       apiClient.post<CostSyncResponse>(
         '/api/v1/cost/sync',
         { account_id: accountId },
-        { timeout: API_TIMEOUT_AWS_SYNC },
+        { timeout: API_TIMEOUT_AWS_SYNC }
       ),
     onSuccess: (res, accountId) => {
       setSyncFeedback({
@@ -195,14 +203,12 @@ const AccountsPage: React.FC = () => {
   return (
     <div className="cn-page animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[var(--cn-text)] tracking-tight">AWS Accounts</h1>
-          <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">Manage connected AWS accounts and cross-account access</p>
-        </div>
-      </div>
+      <PageHeader
+        title="AWS Accounts"
+        subtitle="Manage connected AWS accounts and cross-account access"
+      />
 
-      {/* 1. Connect New Account (Full Width) */}
+      {/* 1. Connect New Account */}
       <Card>
         <CardHeader>
           <SectionHeader
@@ -226,7 +232,7 @@ const AccountsPage: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={handleConnect} className="space-y-4">
+          <form onSubmit={handleConnect} className="space-y-4 max-w-2xl">
             <Input
               id="roleArn"
               label="Cross-Account Role ARN"
@@ -235,10 +241,10 @@ const AccountsPage: React.FC = () => {
               onChange={(e) => setRoleArn(e.target.value)}
               disabled={connectMutation.isPending}
             />
-            <div className="w-full sm:w-80">
+            <div className="w-full sm:w-72">
               <Select
                 id="region"
-                label="AWS Region"
+                label="Default AWS Region"
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 disabled={connectMutation.isPending}
@@ -251,11 +257,10 @@ const AccountsPage: React.FC = () => {
                 <option value="ap-south-1">ap-south-1 (Mumbai)</option>
               </Select>
             </div>
-            <div className="pt-2">
+            <div>
               <Button
                 type="submit"
                 loading={connectMutation.isPending}
-                className="w-full sm:w-auto px-6"
               >
                 Connect Account
               </Button>
@@ -264,13 +269,13 @@ const AccountsPage: React.FC = () => {
         </CardBody>
       </Card>
 
-      {/* 2. Connected Accounts (Full Width, Below Connect New Account) */}
+      {/* 2. Connected Accounts */}
       <Card>
         <CardHeader>
           <SectionHeader
             title="Connected Accounts"
             description="Active AWS credential connections"
-            badge={<Badge variant="neutral">{data?.total || 0} CONNECTED</Badge>}
+            badge={<Badge variant="neutral">{data?.total || 0} connected</Badge>}
           />
         </CardHeader>
         <CardBody>
@@ -281,28 +286,33 @@ const AccountsPage: React.FC = () => {
               </AlertBanner>
             </div>
           )}
+
+          {/* Per-account sync feedback */}
           {syncFeedback && (
             <div className="mb-4">
               <AlertBanner
                 variant={
-                  syncFeedback.loading ? 'info' : syncFeedback.errorMessage ? 'error' : 'success'
+                  syncFeedback.loading
+                    ? 'info'
+                    : syncFeedback.errorMessage
+                      ? 'error'
+                      : 'success'
                 }
                 onDismiss={syncFeedback.loading ? undefined : () => setSyncFeedback(null)}
               >
                 {syncFeedback.loading
                   ? syncFeedback.type === 'inventory'
                     ? syncStage
-                    : 'Syncing cost data from AWS…'
+                    : 'Syncing cost data from AWS Cost Explorer…'
                   : syncFeedback.successMessage || syncFeedback.errorMessage}
               </AlertBanner>
             </div>
           )}
 
           {isAccountsLoading ? (
-            <div className="space-y-4">
-              {[1, 2].map((i) => (
-                <div key={i} className="h-36 bg-white/5 rounded-lg animate-pulse" />
-              ))}
+            <div className="space-y-3">
+              <CardSkeleton lines={2} />
+              <CardSkeleton lines={2} />
             </div>
           ) : accountsError ? (
             <EmptyState
@@ -316,67 +326,80 @@ const AccountsPage: React.FC = () => {
               {data.accounts.map((account) => (
                 <div
                   key={account.id}
-                  className="p-5 rounded-lg bg-[var(--cn-bg-input)] border border-[var(--cn-border)] hover:border-[var(--cn-border-hover)] transition-colors space-y-4"
+                  className="p-5 rounded-lg bg-[var(--cn-bg-input)] border border-[var(--cn-border)] hover:border-[var(--cn-border-hover)] transition-colors"
                 >
-                  {/* Top row: Account Name / ID and Active Badge */}
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <h3 className="text-base font-semibold text-[var(--cn-text)]">
+                  {/* Top row: Account Name / ID + status badge */}
+                  <div className="flex items-start justify-between gap-4 mb-4">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-semibold text-[var(--cn-text)] truncate">
                         {account.account_name || 'AWS Account'}
                       </h3>
                       <p className="text-xs text-[var(--cn-text-muted)] font-mono mt-0.5">
                         {account.aws_account_id}
                       </p>
                     </div>
-                    <Badge variant="success" dot>ACTIVE</Badge>
+                    <Badge variant="success" dot>Active</Badge>
                   </div>
 
-                  {/* Details: Role ARN & Region */}
-                  <div className="space-y-2 text-xs">
+                  {/* Details */}
+                  <div className="space-y-1.5 text-xs mb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                      <span className="text-[var(--cn-text-muted)] font-medium shrink-0">Role:</span>
-                      <span className="text-[var(--cn-text-secondary)] font-mono break-all">{account.role_arn}</span>
+                      <span className="text-[var(--cn-text-muted)] font-medium shrink-0 w-14">Role:</span>
+                      <span className="text-[var(--cn-text-secondary)] font-mono break-all">
+                        {account.role_arn}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[var(--cn-text-muted)] font-medium">Region:</span>
+                      <span className="text-[var(--cn-text-muted)] font-medium w-14">Region:</span>
                       <Badge variant="neutral">{account.default_region.toUpperCase()}</Badge>
                     </div>
                   </div>
 
-                  <TerraformBindingPanel accountId={account.id} />
-
-                  {/* Action bar: Sync buttons on left, Disconnect on right */}
+                  {/* Action bar */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--cn-border)]">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* Inventory sync — primary action */}
                       <Button
-                        variant="outline"
+                        variant="primary"
                         size="sm"
                         onClick={() => triggerInventorySync(account.id)}
-                        loading={syncFeedback?.loading && syncFeedback.accountId === account.id && syncFeedback.type === 'inventory'}
+                        loading={
+                          syncFeedback?.loading &&
+                          syncFeedback.accountId === account.id &&
+                          syncFeedback.type === 'inventory'
+                        }
                         disabled={syncFeedback?.loading}
                       >
                         Sync Inventory
                       </Button>
+                      {/* Cost sync — secondary action */}
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         onClick={() => triggerCostSync(account.id)}
-                        loading={syncFeedback?.loading && syncFeedback.accountId === account.id && syncFeedback.type === 'cost'}
+                        loading={
+                          syncFeedback?.loading &&
+                          syncFeedback.accountId === account.id &&
+                          syncFeedback.type === 'cost'
+                        }
                         disabled={syncFeedback?.loading}
                       >
                         Sync Cost
                       </Button>
                     </div>
+                    {/* Disconnect — danger, visually separated */}
                     <Button
-                      variant="ghost"
+                      variant="danger"
                       size="sm"
                       onClick={() => {
                         setDisconnectError(null)
                         disconnectMutation.mutate(account.id)
                       }}
                       disabled={disconnectMutation.isPending}
-                      loading={disconnectMutation.isPending && disconnectMutation.variables === account.id}
-                      className="text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer self-start sm:self-auto"
+                      loading={
+                        disconnectMutation.isPending &&
+                        disconnectMutation.variables === account.id
+                      }
                     >
                       Disconnect
                     </Button>

@@ -334,6 +334,27 @@ export interface OptimizationFinding {
   currency: string | null
   confidence: FindingConfidence
   recommended_action: string
+  remediation_supported: boolean
+  remediation_action: string | null
+  required_permissions: string[]
+}
+
+export interface OptimizationRuleCapability {
+  rule_id: string
+  service: string
+  display_name: string
+  description: string
+  remediation_supported: boolean
+  remediation_action: string | null
+  required_read_permissions: string[]
+  required_mutation_permissions: string[]
+}
+
+export interface OptimizationCapabilitiesResponse {
+  total_rules: number
+  services: string[]
+  rules: OptimizationRuleCapability[]
+  services_detail: Record<string, OptimizationRuleCapability[]>
 }
 
 export interface OptimizationFindingsResponse {
@@ -354,26 +375,6 @@ export interface OptimizationFindingsResponse {
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'executing' | 'executed' | 'failed'
 
-export type ApprovalExecutionMode = 'direct_aws' | 'terraform_iac'
-
-export type IacRemediationRunStatus =
-  | 'generating'
-  | 'pr_created'
-  | 'plan_running'
-  | 'plan_passed'
-  | 'plan_failed'
-  | 'awaiting_merge'
-  | 'applying'
-  | 'applied'
-  | 'failed'
-
-export interface ApprovalRemediationRunSummary {
-  id: number
-  status: IacRemediationRunStatus
-}
-
-/** Rules that support Terraform + GitHub PR execution at approval time. */
-export const TERRAFORM_IAC_APPROVAL_RULES = new Set(['ebs_gp2_to_gp3'])
 export type AuditAction = 'request_approval' | 'approve' | 'reject' | 'execute_start' | 'execute_success' | 'execute_failure'
 
 export interface UserMinResponse {
@@ -397,8 +398,6 @@ export interface ApprovalRequestResponse {
   currency: string
   evidence: Record<string, any>
   status: ApprovalStatus
-  execution_mode: ApprovalExecutionMode
-  iac_remediation_run?: ApprovalRemediationRunSummary | null
   rejection_reason: string | null
   execution_result: Record<string, any> | null
   approved_at: string | null
@@ -475,203 +474,5 @@ export interface SavingsMeasurementListResponse {
   measurements: SavingsMeasurementResponse[]
   total: number
 }
-
-export type TerraformStateBackendType = 's3'
-export type TerraformManagementStatus =
-  | 'terraform_managed'
-  | 'terraform_unmanaged'
-  | 'unknown'
-export type TerraformIndexStatus = 'idle' | 'refreshing' | 'succeeded' | 'failed'
-
-export interface TerraformBindingCreate {
-  aws_account_id: number
-  name: string
-  repository_identifier?: string | null
-  github_installation_id?: number | null
-  default_branch?: string
-  terraform_root_path?: string
-  state_backend_type?: TerraformStateBackendType
-  state_s3_bucket?: string | null
-  state_s3_key?: string | null
-  state_s3_region?: string | null
-  state_role_arn?: string | null
-  workspace_name?: string | null
-  is_enabled?: boolean
-}
-
-export interface TerraformBindingResponse {
-  id: number
-  created_at: string
-  updated_at: string
-  aws_account_id: number
-  name: string
-  is_enabled: boolean
-  repository_identifier: string | null
-  github_installation_id: number | null
-  default_branch: string
-  terraform_root_path: string
-  state_backend_type: TerraformStateBackendType
-  state_s3_bucket: string | null
-  state_s3_key: string | null
-  state_s3_region: string | null
-  state_role_arn: string | null
-  workspace_name: string | null
-  index_status: TerraformIndexStatus
-  last_indexed_at: string | null
-  index_error: string | null
-  indexed_resource_count: number
-  github_connected: boolean
-}
-
-export interface TerraformBindingListResponse {
-  bindings: TerraformBindingResponse[]
-  total: number
-}
-
-export interface IacRemediationRunCreateRequest {
-  approval_request_id: number
-}
-
-export interface IacRemediationRunResponse {
-  id: number
-  created_at: string
-  updated_at: string
-  approval_request_id: number
-  aws_account_id: number
-  terraform_binding_id: number
-  initiated_by_user_id?: number | null
-  status: IacRemediationRunStatus
-  rule_id: string
-  resource_id: string
-  resource_type: string
-  terraform_address?: string | null
-  terraform_resource_type?: string | null
-  repository_identifier?: string | null
-  default_branch: string
-  remediation_branch?: string | null
-  pull_request_number?: number | null
-  pull_request_url?: string | null
-  commit_sha?: string | null
-  planned_commit_sha?: string | null
-  plan_summary?: string | null
-  plan_started_at?: string | null
-  plan_completed_at?: string | null
-  awaiting_merge_at?: string | null
-  merged_commit_sha?: string | null
-  applying_at?: string | null
-  apply_workflow_dispatched_at?: string | null
-  apply_started_at?: string | null
-  apply_completed_at?: string | null
-  applied_commit_sha?: string | null
-  apply_summary?: string | null
-  error_code?: string | null
-  error_message?: string | null
-}
-
-export interface ApplyResultPayload {
-  success: boolean
-  summary?: string | null
-  applied_commit_sha?: string | null
-  error_code?: string | null
-  error_message?: string | null
-}
-
-export interface IacRemediationRunListResponse {
-  runs: IacRemediationRunResponse[]
-  total: number
-}
-
-export interface GitHubConnectionTestResponse {
-  accessible: boolean
-  repository_identifier?: string | null
-  default_branch: string
-  terraform_root_path: string
-  installation_id?: number | null
-  file_count: number
-  reason_code?: string | null
-  message?: string | null
-}
-
-export interface TerraformIndexRefreshResponse {
-  binding_id: number
-  index_status: TerraformIndexStatus
-  indexed_resource_count: number
-  last_indexed_at: string | null
-  index_error: string | null
-}
-
-export interface TerraformChangeGenerationRequest {
-  aws_account_id: number
-  resource_id: string
-  resource_type: string
-  rule_id?: string
-}
-
-export interface TerraformChangeResult {
-  success: boolean
-  rule_id: string
-  aws_resource_id: string
-  resource_type: string
-  change_type?: string | null
-  changed_attributes: string[]
-  original_value?: string | null
-  proposed_value?: string | null
-  unified_diff?: string | null
-  reason?: string | null
-  terraform_address?: string | null
-  terraform_resource_type?: string | null
-  binding_id?: number | null
-  repository_identifier?: string | null
-  source_file_path?: string | null
-  generated_at: string
-}
-
-export interface TerraformPlanValidationRequest {
-  aws_account_id: number
-  resource_id: string
-  resource_type: string
-  rule_id?: string
-}
-
-export interface TerraformPlanValidationResult {
-  success: boolean
-  safe: boolean
-  status: string
-  rule_id: string
-  aws_resource_id: string
-  resource_type: string
-  reason_code?: string | null
-  message?: string | null
-  terraform_address?: string | null
-  terraform_resource_type?: string | null
-  binding_id?: number | null
-  source_file_path?: string | null
-  expected_change?: Record<string, string> | null
-  observed_action?: string[] | null
-  changed_attributes: string[]
-  rejected_changes: string[]
-  terraform_version?: string | null
-  init_succeeded: boolean
-  plan_succeeded: boolean
-  validation_succeeded: boolean
-  generated_at: string
-  duration_ms?: number | null
-}
-
-export interface TerraformManagementStatusResponse {
-  aws_account_id: number
-  resource_id: string
-  resource_type: string
-  management_status: TerraformManagementStatus
-  reason?: string | null
-  terraform_binding_id?: number | null
-  terraform_address?: string | null
-  terraform_resource_type?: string | null
-  repository_identifier?: string | null
-  workspace_name?: string | null
-  matches: Record<string, unknown>[]
-  details: Record<string, unknown>
-}
-
 
 

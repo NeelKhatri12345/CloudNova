@@ -54,6 +54,19 @@ class OptimizationFinding(BaseModel):
     currency: Optional[str] = None
     confidence: FindingConfidence
     recommended_action: str
+    # Execution metadata (populated from IAM registry when findings are returned)
+    remediation_supported: bool = Field(
+        default=False,
+        description="True if CloudNova has an implemented executor for this rule.",
+    )
+    remediation_action: Optional[str] = Field(
+        default=None,
+        description="Human-readable description of the AWS action that will be performed.",
+    )
+    required_permissions: List[str] = Field(
+        default_factory=list,
+        description="IAM permissions required to execute this recommendation.",
+    )
 
 
 class OptimizationFindingsResponse(BaseModel):

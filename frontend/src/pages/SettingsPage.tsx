@@ -15,6 +15,7 @@ import {
   Toggle,
   AlertBanner,
   SectionHeader,
+  PageHeader,
 } from '@components/ui'
 
 const SettingsPage: React.FC = () => {
@@ -41,7 +42,6 @@ const SettingsPage: React.FC = () => {
     e.preventDefault()
     setSaveError(null)
     setIsSaving(true)
-
     try {
       const prefs: UserPreferences = {
         defaultRegion,
@@ -63,16 +63,14 @@ const SettingsPage: React.FC = () => {
   return (
     <div className="cn-page animate-fade-in">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[var(--cn-text)] tracking-tight">Settings</h1>
-          <p className="text-xs text-[var(--cn-text-secondary)] mt-0.5">Organization preferences & credential defaults</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Settings"
+        subtitle="Account preferences and AWS integration defaults"
+      />
 
       {savedSuccess && (
         <AlertBanner variant="success" onDismiss={() => setSavedSuccess(false)}>
-          Preferences saved locally. Server-side settings sync is not yet available — these defaults apply in this browser when connecting AWS accounts.
+          Preferences saved to your browser. These defaults apply when connecting new AWS accounts.
         </AlertBanner>
       )}
       {saveError && (
@@ -81,26 +79,49 @@ const SettingsPage: React.FC = () => {
         </AlertBanner>
       )}
 
+      {/* Storage note — explicit and honest */}
       <AlertBanner variant="info">
-        Profile fields are managed by authentication. Editable preferences below are stored in your browser until a server settings API is available.
+        Preferences below are stored in your <strong>browser's local storage</strong> and apply
+        only in this browser session. Server-side settings sync is not yet available.
       </AlertBanner>
 
       <form onSubmit={handleSave} className="cn-settings-grid">
+        {/* User Profile — read-only */}
         <Card>
           <CardHeader>
-            <SectionHeader title="User Profile & Security" description="Your account information (read-only)" />
+            <SectionHeader
+              title="User Profile"
+              description="Your account information — managed by authentication"
+            />
           </CardHeader>
           <CardBody>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input id="username" label="Username" value={user?.username || 'admin'} disabled />
-              <Input id="email" label="Email Address" value={user?.email || 'admin@cloudnova.io'} disabled />
+              <Input
+                id="username"
+                label="Username"
+                value={user?.username || '—'}
+                disabled
+              />
+              <Input
+                id="email"
+                label="Email Address"
+                value={user?.email || '—'}
+                disabled
+              />
             </div>
+            <p className="text-xs text-[var(--cn-text-muted)] mt-3">
+              Profile fields are read-only. Contact your administrator to update account details.
+            </p>
           </CardBody>
         </Card>
 
+        {/* AWS Integration Defaults */}
         <Card>
           <CardHeader>
-            <SectionHeader title="AWS Integration Defaults" description="Default settings for new account connections" />
+            <SectionHeader
+              title="AWS Integration Defaults"
+              description="Default settings applied when connecting new accounts"
+            />
           </CardHeader>
           <CardBody className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -138,16 +159,25 @@ const SettingsPage: React.FC = () => {
           </CardBody>
         </Card>
 
+        {/* Notification thresholds — clearly marked as not yet active */}
         <Card className="cn-settings-grid-full">
           <CardHeader>
-            <SectionHeader title="Notification & Alert Thresholds" description="Configure cost anomaly alerts (local preference only)" />
+            <SectionHeader
+              title="Cost Alert Thresholds"
+              description="Local preference — alert delivery requires a backend notification service"
+            />
           </CardHeader>
           <CardBody className="space-y-4">
+            <AlertBanner variant="warning">
+              Alert notifications are <strong>not yet active</strong>. These preferences will be
+              used once a backend notification service is connected. Configuring them now has no
+              effect on current alerting.
+            </AlertBanner>
             <Toggle
               checked={costAlerts}
               onChange={setCostAlerts}
-              label="Enable cost anomaly notifications"
-              description="Alert delivery requires a backend notification service — not yet connected."
+              label="Enable cost anomaly notifications (future)"
+              description="Alert delivery requires backend notification service — not yet connected."
             />
             {costAlerts && (
               <Input

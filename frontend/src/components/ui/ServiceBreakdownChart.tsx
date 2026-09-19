@@ -23,18 +23,30 @@ export const ServiceBreakdownChart: React.FC<ServiceBreakdownChartProps> = ({
       {items.map((item) => {
         const amount = toNumber(item.amount)
         const pct = (amount / maxAmount) * 100
+        const formattedPct =
+          typeof item.percentage === 'number'
+            ? item.percentage.toFixed(1)
+            : parseFloat(String(item.percentage)).toFixed(1)
         return (
           <div key={item.name} className="cn-service-breakdown-row">
-            <span className="cn-service-breakdown-label" title={item.name}>
+            {/* Label: truncated with ellipsis, full name in title tooltip */}
+            <span
+              className="cn-service-breakdown-label"
+              title={`${item.name} — ${formattedPct}% of total`}
+            >
               {item.name}
             </span>
-            <div className="cn-service-breakdown-bar-wrap">
+            {/* Bar */}
+            <div
+              className="cn-service-breakdown-bar-wrap"
+              title={`${item.name}: ${formatAmount(amount)}`}
+            >
               <div
                 className="cn-service-breakdown-bar"
                 style={{ width: `${Math.max(pct, 2)}%` }}
-                title={`${item.name}: ${formatAmount(amount)}`}
               />
             </div>
+            {/* Amount */}
             <span className="cn-service-breakdown-value font-mono">
               {formatAmount(amount)}
             </span>

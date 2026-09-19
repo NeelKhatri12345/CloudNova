@@ -105,14 +105,17 @@
 }
 
 .cn-nav-link-active {
-  color: #c4b5fd;
-  background: rgba(124, 58, 237, 0.12);
-  border: 1px solid rgba(124, 58, 237, 0.2);
+  color: #ddd6fe;
+  background: rgba(124, 58, 237, 0.14);
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  /* Strong left accent bar makes the active item unmistakable */
+  box-shadow: inset 3px 0 0 #a78bfa;
+  font-weight: 600;
 }
 
 .cn-nav-link-active:hover {
-  color: #ddd6fe;
-  background: rgba(124, 58, 237, 0.16);
+  color: #ede9fe;
+  background: rgba(124, 58, 237, 0.18);
 }
 
 .cn-nav-icon {

@@ -27,6 +27,8 @@ from app.services.execution.executors import (
     EBSGp2ToGp3Executor,
     EBSUnattachedExecutor,
     S3LifecycleExecutor,
+    EIPReleaseExecutor,
+    CloudWatchLogRetentionExecutor,
 )
 from app.services.execution.result import ExecutionResult
 from app.services.execution.validation import ExecutionValidationService
@@ -38,10 +40,12 @@ logger = get_logger(__name__)
 # Maps rule_id → executor class.  Add new executors here as rules are added.
 # ---------------------------------------------------------------------------
 _EXECUTOR_REGISTRY: Dict[str, Type[OptimizationExecutor]] = {
-    EC2IdleExecutor.rule_id:    EC2IdleExecutor,
-    EBSUnattachedExecutor.rule_id: EBSUnattachedExecutor,
-    EBSGp2ToGp3Executor.rule_id:   EBSGp2ToGp3Executor,
-    S3LifecycleExecutor.rule_id:   S3LifecycleExecutor,
+    EC2IdleExecutor.rule_id:                EC2IdleExecutor,
+    EBSUnattachedExecutor.rule_id:          EBSUnattachedExecutor,
+    EBSGp2ToGp3Executor.rule_id:            EBSGp2ToGp3Executor,
+    S3LifecycleExecutor.rule_id:            S3LifecycleExecutor,
+    EIPReleaseExecutor.rule_id:             EIPReleaseExecutor,
+    CloudWatchLogRetentionExecutor.rule_id: CloudWatchLogRetentionExecutor,
 }
 
 

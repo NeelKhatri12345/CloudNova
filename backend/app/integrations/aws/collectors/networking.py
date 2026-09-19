@@ -61,6 +61,11 @@ class NatGatewayCollector(BaseCollector):
     service_name = "ec2"
     resource_type = ResourceType.NAT_GATEWAY
 
+    # Approximate NAT Gateway base hourly cost (us-east-1, public).
+    # Stored in metadata so the optimization rule can confirm a cost signal.
+    _NAT_HOURLY_COST_USD = 0.045
+    _NAT_MONTHLY_BASE_COST_USD = round(_NAT_HOURLY_COST_USD * 24 * 30, 2)
+
     def collect(self, region: str) -> List[InventoryResource]:
         resources: List[InventoryResource] = []
         try:
@@ -87,6 +92,10 @@ class NatGatewayCollector(BaseCollector):
                                 if gw.get("NatGatewayAddresses")
                                 else None
                             ),
+                            # Base monthly cost estimate (fixed pricing, excludes data transfer).
+                            # The optimization rule requires this field to confirm a cost signal
+                            # before generating a recommendation.
+                            "estimated_monthly_cost_usd": self._NAT_MONTHLY_BASE_COST_USD,
                         },
                     )
                 )
@@ -102,6 +111,14 @@ class LoadBalancerCollector(BaseCollector):
     service_name = "elbv2"
     resource_type = ResourceType.LOAD_BALANCER
 
+    # Approximate minimum monthly cost per LB type (base charge only, excludes LCU costs).
+    _LB_MIN_MONTHLY_COST_USD: dict = {
+        "application": 5.76,  # ~$0.008/hr base
+        "network": 4.32,      # ~$0.006/hr base
+        "gateway": 2.88,      # ~$0.004/hr base (approximate)
+    }
+    _LB_DEFAULT_MIN_MONTHLY_COST_USD = 5.0
+
     def collect(self, region: str) -> List[InventoryResource]:
         resources: List[InventoryResource] = []
         try:
@@ -116,6 +133,10 @@ class LoadBalancerCollector(BaseCollector):
                 arn = lb.get("LoadBalancerArn", "")
                 tags = self._get_lb_tags(client, arn)
                 lb_name = lb.get("LoadBalancerName", "")
+                lb_type = (lb.get("Type") or "").lower()
+                estimated_cost = self._LB_MIN_MONTHLY_COST_USD.get(
+                    lb_type, self._LB_DEFAULT_MIN_MONTHLY_COST_USD
+                )
                 resources.append(
                     InventoryResource(
                         resource_id=arn or lb_name,
@@ -132,6 +153,10 @@ class LoadBalancerCollector(BaseCollector):
                             "dns_name": lb.get("DNSName"),
                             "vpc_id": lb.get("VpcId"),
                             "ip_address_type": lb.get("IpAddressType"),
+                            # Base monthly cost estimate (fixed pricing, excludes LCU costs).
+                            # The optimization rule requires this field to confirm a cost signal
+                            # before generating a recommendation.
+                            "estimated_monthly_cost_usd": estimated_cost,
                         },
                     )
                 )

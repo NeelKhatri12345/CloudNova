@@ -1,13 +1,13 @@
 """
 OptimizationEngine — deterministic rule-based optimization analysis.
 
-Builds on ``ResourceIntelligenceService`` for EC2/EBS intelligence input and
-queries inventory directly for S3 lifecycle rules.
+Builds on ``ResourceIntelligenceService`` for EC2/EBS/RDS/Lambda intelligence
+and queries inventory directly for all other resource types.
 """
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,20 +22,73 @@ from app.schemas.optimization import (
 from app.schemas.resource_intelligence import ResourceIntelligenceRecord
 from app.services.cloudwatch_metrics_support import resolve_metrics_account
 from app.services.optimization.rules import (
-    EbsGp2ToGp3Rule,
-    EbsUnattachedRule,
+    # EC2
     Ec2IdleRule,
+    Ec2StoppedWithEbsRule,
+    # EBS
+    EbsUnattachedRule,
+    EbsGp2ToGp3Rule,
+    EBSOldSnapshotRule,
+    # S3
     S3LifecycleRule,
+    # RDS / Aurora
+    RdsIdleRule,
+    AuroraIdleRule,
+    # Lambda
+    LambdaLowInvocationRule,
+    LambdaMemoryRightsizingRule,
+    # DynamoDB
+    DynamoDBOverprovisionedRule,
+    # Networking
+    EIPUnassociatedRule,
+    NatLowUtilizationRule,
+    ELBLowUtilizationRule,
+    # ECR
+    ECROldImagesRule,
+    # CloudWatch Logs
+    CloudWatchLogRetentionNotSetRule,
+    CloudWatchLogRetentionExcessiveRule,
+    # OpenSearch
+    OpenSearchLowUtilizationRule,
 )
 from app.services.resource_intelligence_service import ResourceIntelligenceService
 
 logger = get_logger(__name__)
 
+# Rules that operate on ResourceIntelligenceRecord (have CloudWatch metrics)
 _INTELLIGENCE_RULES = (
     Ec2IdleRule(),
+    Ec2StoppedWithEbsRule(),
     EbsUnattachedRule(),
     EbsGp2ToGp3Rule(),
+    RdsIdleRule(),
+    AuroraIdleRule(),
+    LambdaLowInvocationRule(),
+    LambdaMemoryRightsizingRule(),
+    DynamoDBOverprovisionedRule(),
 )
+
+# Inventory-only rules: resource_type → rule instance(s)
+# Each rule must implement evaluate_inventory(account_id, aws_account_id, resource_id, region, status, metadata)
+_EIP_RULE = EIPUnassociatedRule()
+_NAT_RULE = NatLowUtilizationRule()
+_ELB_RULE = ELBLowUtilizationRule()
+_ECR_RULE = ECROldImagesRule()
+_CW_RETENTION_RULE = CloudWatchLogRetentionNotSetRule()
+_CW_EXCESSIVE_RULE = CloudWatchLogRetentionExcessiveRule()
+_OPENSEARCH_RULE = OpenSearchLowUtilizationRule()
+_EBS_SNAPSHOT_RULE = EBSOldSnapshotRule()
+
+# Mapping: resource_type_value → list of inventory rule instances
+_INVENTORY_RULES: Dict[str, List[Any]] = {
+    ResourceType.ELASTIC_IP.value: [_EIP_RULE],
+    ResourceType.NAT_GATEWAY.value: [_NAT_RULE],
+    ResourceType.LOAD_BALANCER.value: [_ELB_RULE],
+    ResourceType.ECR_REPOSITORY.value: [_ECR_RULE],
+    ResourceType.CLOUDWATCH_LOG_GROUP.value: [_CW_RETENTION_RULE, _CW_EXCESSIVE_RULE],
+    ResourceType.OPENSEARCH_DOMAIN.value: [_OPENSEARCH_RULE],
+    ResourceType.EBS_SNAPSHOT.value: [_EBS_SNAPSHOT_RULE],
+}
 
 _SEVERITY_ORDER = {
     FindingSeverity.CRITICAL: 0,
@@ -47,7 +100,7 @@ _SEVERITY_ORDER = {
 
 
 class OptimizationEngine:
-    """Run deterministic optimization rules over resource intelligence."""
+    """Run deterministic, evidence-based optimization rules over resource intelligence."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -69,6 +122,7 @@ class OptimizationEngine:
         service: Optional[str] = None,
         region: Optional[str] = None,
         severity: Optional[FindingSeverity] = None,
+        rule_id: Optional[str] = None,
     ) -> OptimizationFindingsResponse:
         account = await resolve_metrics_account(
             self.intelligence.accounts_repo, user_id, account_id,
@@ -76,7 +130,19 @@ class OptimizationEngine:
 
         findings: List[OptimizationFinding] = []
 
-        run_intelligence = resource_type is None or resource_type != ResourceType.S3_BUCKET.value
+        # --- Intelligence-based rules (EC2, EBS, RDS, Lambda, DynamoDB) ---
+        _intelligence_resource_types = frozenset({
+            ResourceType.EC2_INSTANCE.value,
+            ResourceType.EBS_VOLUME.value,
+            ResourceType.RDS_INSTANCE.value,
+            ResourceType.RDS_CLUSTER.value,
+            ResourceType.LAMBDA_FUNCTION.value,
+            ResourceType.DYNAMODB_TABLE.value,
+        })
+        run_intelligence = (
+            resource_type is None
+            or resource_type in _intelligence_resource_types
+        )
         if run_intelligence:
             intel = await self.intelligence.get_resources(
                 user_id,
@@ -98,6 +164,7 @@ class OptimizationEngine:
                     )
                 )
 
+        # --- S3 inventory rule ---
         run_s3 = resource_type is None or resource_type == ResourceType.S3_BUCKET.value
         if run_s3 and (service is None or service == "s3"):
             s3_findings = await self._evaluate_s3_buckets(
@@ -107,12 +174,23 @@ class OptimizationEngine:
             )
             findings.extend(s3_findings)
 
+        # --- Inventory-based rules for other resource types ---
+        findings.extend(
+            await self._evaluate_inventory_rules(
+                account.id,
+                account.aws_account_id,
+                resource_type=resource_type,
+                region=region,
+            )
+        )
+
         filtered = self._apply_filters(
             findings,
             resource_type=resource_type,
             service=service,
             region=region,
             severity=severity,
+            rule_id=rule_id,
         )
         filtered.sort(
             key=lambda f: (
@@ -149,13 +227,21 @@ class OptimizationEngine:
     ) -> List[OptimizationFinding]:
         results: List[OptimizationFinding] = []
         for rule in self.intelligence_rules:
-            finding = rule.evaluate(
-                record,
-                cost_start_date=cost_start_date,
-                cost_end_date=cost_end_date,
-            )
-            if finding is not None:
-                results.append(finding)
+            try:
+                finding = rule.evaluate(
+                    record,
+                    cost_start_date=cost_start_date,
+                    cost_end_date=cost_end_date,
+                )
+                if finding is not None:
+                    results.append(finding)
+            except Exception as exc:
+                logger.warning(
+                    "[optimization] rule %s failed for %s: %s",
+                    getattr(rule, "rule_id", "unknown"),
+                    record.resource_id,
+                    exc,
+                )
         return results
 
     async def _evaluate_s3_buckets(
@@ -187,6 +273,82 @@ class OptimizationEngine:
                 findings.append(finding)
         return findings
 
+    async def _evaluate_inventory_rules(
+        self,
+        account_db_id: int,
+        aws_account_id: str,
+        *,
+        resource_type: Optional[str],
+        region: Optional[str],
+    ) -> List[OptimizationFinding]:
+        """Run inventory-based rules for resource types not covered by intelligence service."""
+        findings: List[OptimizationFinding] = []
+
+        # Determine which resource types to evaluate
+        types_to_evaluate = (
+            list(_INVENTORY_RULES.keys())
+            if resource_type is None
+            else ([resource_type] if resource_type in _INVENTORY_RULES else [])
+        )
+
+        for rt in types_to_evaluate:
+            rules = _INVENTORY_RULES.get(rt, [])
+            if not rules:
+                continue
+            try:
+                resources = await self.inventory_repo.list_by_account(
+                    account_db_id,
+                    resource_type=rt,
+                    region=region,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "[optimization] inventory query failed for %s: %s", rt, exc
+                )
+                continue
+
+            for resource in resources:
+                metadata = dict(resource.resource_metadata or {})
+                if metadata.get("is_default") or metadata.get("is_aws_managed"):
+                    continue
+                for rule in rules:
+                    try:
+                        # EBS snapshots need the actual AWS creation timestamp.
+                        # The collector stores it as metadata["start_time"]; fall
+                        # back to discovered_at only when the field is absent (e.g.
+                        # resources collected before this fix was deployed).
+                        if rt == ResourceType.EBS_SNAPSHOT.value:
+                            snap_created_at = metadata.get("start_time") or resource.discovered_at
+                            finding = rule.evaluate_inventory(
+                                account_id=account_db_id,
+                                aws_account_id=aws_account_id,
+                                resource_id=resource.resource_id,
+                                region=resource.region,
+                                status=resource.status,
+                                metadata=metadata,
+                                created_at=snap_created_at,
+                            )
+                        else:
+                            finding = rule.evaluate_inventory(
+                                account_id=account_db_id,
+                                aws_account_id=aws_account_id,
+                                resource_id=resource.resource_id,
+                                region=resource.region,
+                                status=resource.status,
+                                metadata=metadata,
+                            )
+                        if finding is not None:
+                            findings.append(finding)
+                    except Exception as exc:
+                        logger.warning(
+                            "[optimization] rule %s failed for %s/%s: %s",
+                            getattr(rule, "rule_id", "unknown"),
+                            rt,
+                            resource.resource_id,
+                            exc,
+                        )
+        return findings
+
     @staticmethod
     def _apply_filters(
         findings: Sequence[OptimizationFinding],
@@ -195,6 +357,7 @@ class OptimizationEngine:
         service: Optional[str],
         region: Optional[str],
         severity: Optional[FindingSeverity],
+        rule_id: Optional[str] = None,
     ) -> List[OptimizationFinding]:
         filtered: List[OptimizationFinding] = []
         for finding in findings:
@@ -205,6 +368,8 @@ class OptimizationEngine:
             if region is not None and finding.region != region:
                 continue
             if severity is not None and finding.severity != severity:
+                continue
+            if rule_id is not None and finding.rule_id != rule_id:
                 continue
             filtered.append(finding)
         return filtered

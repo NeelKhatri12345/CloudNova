@@ -96,6 +96,15 @@ EBS_METRIC_DEFINITIONS: MetricDefinitions = {
     "VolumeWriteBytes": ("Sum", "Bytes"),
 }
 
+DYNAMODB_METRIC_DEFINITIONS: MetricDefinitions = {
+    "ConsumedReadCapacityUnits": ("Sum", "Count"),
+    "ConsumedWriteCapacityUnits": ("Sum", "Count"),
+    "SuccessfulRequestLatency": ("Average", "Milliseconds"),
+    "SystemErrors": ("Sum", "Count"),
+    "UserErrors": ("Sum", "Count"),
+    "ThrottledRequests": ("Sum", "Count"),
+}
+
 
 class CloudWatchIntegration(BaseAWSService):
     """Regional CloudWatch wrapper for ``GetMetricStatistics`` calls."""
@@ -316,6 +325,34 @@ class CloudWatchIntegration(BaseAWSService):
                 region_name=region_name,
                 period_seconds=period_seconds,
                 statistic=stat,
+            ),
+        )
+
+    def get_dynamodb_table_metrics(
+        self,
+        *,
+        table_name: str,
+        region_name: str,
+        start_time: datetime,
+        end_time: datetime,
+        metric_names: Optional[List[str]] = None,
+        period_seconds: Optional[int] = None,
+    ) -> List[Dict[str, Any]]:
+        """Fetch CloudWatch metrics for one DynamoDB table."""
+        return self._fetch_resource_metrics(
+            metric_definitions=DYNAMODB_METRIC_DEFINITIONS,
+            metric_names=metric_names,
+            fetch_one=lambda name, stat: self._get_metric_statistics(
+                namespace="AWS/DynamoDB",
+                metric_name=name,
+                dimensions=[{"Name": "TableName", "Value": table_name}],
+                metric_definitions=DYNAMODB_METRIC_DEFINITIONS,
+                start_time=start_time,
+                end_time=end_time,
+                region_name=region_name,
+                period_seconds=period_seconds,
+                statistic=stat,
+                unsupported_label="DynamoDB",
             ),
         )
 
