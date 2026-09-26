@@ -1,0 +1,101 @@
+name: practice 
+on: 
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+      
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: cloudnova
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: cloudnova_test
+        ports:
+          - 5432:5432 
+        options: >-
+            --health-cmd pg_isready
+            --health-interval 10s
+            --health-timeout 5s
+            --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+            --health-cmd "redis-cli ping"
+            --health-interval 10s
+            --health-timeout 5s
+            --health-retries 5           
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4 
+
+      - name: set up python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: install dependencies
+        working-directory: ./backend
+        run: |
+            python -m pip install --upgrade pip
+            pip install -r requirements.txt
+            pip install pytest pytest-cov 
+
+      - name: install lint
+        run: pip install flake8     
+
+      - name: lint
+        working-directory: ./backend
+        run: flake8 .   
+
+      - name: running test
+        working-directory: ./backend 
+        env:
+          DATABASE_URL: postgresql://cloudnova:test_password@localhost:5432/cloudnova_test
+          REDIS_URL: redis://localhost:6379/0
+          SECRET_KEY: test-secret-key
+          ENVIRONMENT: testing
+        run: pytest
+
+  frontend-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: checkout code
+        uses: actions/checkout@v4
+
+      - name: install nodejs
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'  
+
+      - name: install dependencies
+        working-directory: ./frontend
+        run: npm  ci  
+
+      - name: lint
+        working-directory: ./frontend
+        run: npm run lint
+
+      - name: build
+        working-directory: ./frontend
+        run: npm run build
+
+      - name: run test
+        working-directory: ./frontend
+        run: npm run test        
+
+      
+
+                     
+        
+                      
