@@ -7,6 +7,7 @@ Safety:
 - Re-validates that the EIP is still unassociated before releasing.
 - Idempotent: if already released, returns success.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -130,6 +131,7 @@ class EIPReleaseExecutor(OptimizationExecutor):
             )
         except Exception as exc:
             from app.services.execution.service import normalize_aws_error
+
             err = normalize_aws_error(exc)
             return ExecutionResult(
                 success=False,
@@ -139,6 +141,9 @@ class EIPReleaseExecutor(OptimizationExecutor):
                 resource_id=allocation_id,
                 resource_type=request.resource_type,
                 region=request.region,
-                message=f"Failed to release Elastic IP {allocation_id}: {err.get('message', str(exc))}",
+                message=(
+                    f"Failed to release Elastic IP {allocation_id}: "
+                    f"{err.get('message', str(exc))}"
+                ),
                 details=err,
             )

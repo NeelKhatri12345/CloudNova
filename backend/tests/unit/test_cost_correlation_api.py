@@ -1,4 +1,5 @@
 """API-level tests for GET /cost/correlation."""
+
 from __future__ import annotations
 
 from datetime import date

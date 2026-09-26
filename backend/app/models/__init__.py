@@ -1,6 +1,7 @@
 """
 SQLAlchemy models — import all models so Alembic metadata is complete.
 """
+
 from app.core.database import Base
 from app.models.aws_account import AWSAccount
 from app.models.cloud_resource import CloudResource

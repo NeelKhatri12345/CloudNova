@@ -4,6 +4,7 @@ Executor for rule: ebs_gp2_to_gp3
 Dry-run action: modify EBS volume type from gp2 → gp3.
 Live action: modify EBS volume type from gp2 → gp3.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -38,7 +39,10 @@ class EBSGp2ToGp3Executor(OptimizationExecutor):
         if is_dry_run:
             note = ""
             if not dry_run and not settings.ENABLE_AWS_MUTATIONS:
-                note = " (Note: Live execution was requested but is disabled by ENABLE_AWS_MUTATIONS=false settings)"
+                note = (
+                    " (Note: Live execution was requested but is disabled by "
+                    "ENABLE_AWS_MUTATIONS=false settings)"
+                )
 
             message = (
                 f"[DRY RUN] Would modify EBS volume '{request.resource_id}' "
@@ -79,8 +83,9 @@ class EBSGp2ToGp3Executor(OptimizationExecutor):
             mod_state = mod_store.get("ModificationState", "modifying")
 
             message = (
-                f"Successfully initiated gp2 to gp3 migration for EBS volume '{request.resource_id}' "
-                f"in region '{request.region}' (Target: '{target_type}', State: '{mod_state}')."
+                f"Successfully initiated gp2 to gp3 migration for EBS volume "
+                f"'{request.resource_id}' in region '{request.region}' "
+                f"(Target: '{target_type}', State: '{mod_state}')."
             )
 
             return ExecutionResult(

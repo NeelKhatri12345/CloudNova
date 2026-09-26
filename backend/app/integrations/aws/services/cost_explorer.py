@@ -11,6 +11,7 @@ CE is a *global* service available only in us-east-1; the client is
 always created against that region regardless of the assumed role's
 default region.
 """
+
 from __future__ import annotations
 
 import time
@@ -27,13 +28,15 @@ logger = get_logger(__name__)
 _CE_REGION = "us-east-1"
 
 # CE error codes that are safe to retry (throttles / transient)
-_RETRYABLE_CODES = frozenset({
-    "Throttling",
-    "ThrottlingException",
-    "RequestLimitExceeded",
-    "ServiceUnavailable",
-    "InternalServerError",
-})
+_RETRYABLE_CODES = frozenset(
+    {
+        "Throttling",
+        "ThrottlingException",
+        "RequestLimitExceeded",
+        "ServiceUnavailable",
+        "InternalServerError",
+    }
+)
 
 # Maximum per-call retry attempts on top of botocore's own retry logic
 _MAX_EXTRA_RETRIES = 2
@@ -147,14 +150,15 @@ class CostExplorerIntegration(BaseAWSService):
                 return call(**params)
 
             except ClientError as exc:
-                error_code = (
-                    exc.response.get("Error", {}).get("Code", "Unknown")
-                )
+                error_code = exc.response.get("Error", {}).get("Code", "Unknown")
                 if error_code in _RETRYABLE_CODES and attempt < _MAX_EXTRA_RETRIES:
-                    delay = _RETRY_BACKOFF_BASE * (2 ** attempt)
+                    delay = _RETRY_BACKOFF_BASE * (2**attempt)
                     logger.warning(
                         "CE %s throttled (attempt %d/%d) — retrying in %.1fs",
-                        operation, attempt + 1, _MAX_EXTRA_RETRIES + 1, delay,
+                        operation,
+                        attempt + 1,
+                        _MAX_EXTRA_RETRIES + 1,
+                        delay,
                     )
                     time.sleep(delay)
                     last_exc = exc
@@ -177,6 +181,7 @@ class CostExplorerIntegration(BaseAWSService):
 
         # Should be unreachable, but keeps type-checkers happy
         from app.integrations.aws.exceptions import AWSServiceUnavailableError
+
         raise AWSServiceUnavailableError(
             f"Cost Explorer {operation} failed after {_MAX_EXTRA_RETRIES + 1} attempts",
             service="ce",

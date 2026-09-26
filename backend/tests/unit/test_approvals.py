@@ -10,6 +10,7 @@ Coverage:
   - Audit trail assertions
   - API layer: HTTP status codes
 """
+
 import pytest
 from datetime import datetime
 from decimal import Decimal
@@ -19,7 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.core.auth_deps import get_current_active_user
 from app.main import app
-from app.models.enums import ApprovalStatus, AuditAction
+from app.models.enums import ApprovalStatus
 from app.schemas.approval import ApprovalRequestResponse
 from app.api.approvals import get_approval_service
 from app.api.audit import get_audit_service
@@ -32,6 +33,7 @@ _API_AUDIT = "/api/v1/audit/logs"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _mock_user(user_id: int = 7):
     user = MagicMock()
@@ -129,6 +131,7 @@ _VALID_PAYLOAD = {
 # 1. STATE MACHINE UNIT TESTS (pure logic, no HTTP)
 # ===========================================================================
 
+
 class TestStateMachineTransitions:
     """Test _assert_transition directly — no I/O."""
 
@@ -189,13 +192,15 @@ class TestStateMachineTransitions:
 
     def test_terminal_states_have_no_allowed_transitions(self):
         for terminal in (ApprovalStatus.REJECTED, ApprovalStatus.EXECUTED, ApprovalStatus.FAILED):
-            assert _VALID_TRANSITIONS[terminal] == frozenset(), \
-                f"Terminal state {terminal} should allow no transitions"
+            assert (
+                _VALID_TRANSITIONS[terminal] == frozenset()
+            ), f"Terminal state {terminal} should allow no transitions"
 
 
 # ===========================================================================
 # 2. API: CREATION & VALIDATION
 # ===========================================================================
+
 
 class TestCreateApprovalRequest:
     def test_success_returns_201(self, client):
@@ -255,9 +260,12 @@ class TestCreateApprovalRequest:
 # 3. API: APPROVAL STATE TRANSITIONS
 # ===========================================================================
 
+
 class TestApproveRequest:
     def test_pending_to_executing_success(self, client):
-        req = _make_req(status=ApprovalStatus.EXECUTING, approver_id=7, approved_at=datetime.utcnow())
+        req = _make_req(
+            status=ApprovalStatus.EXECUTING, approver_id=7, approved_at=datetime.utcnow()
+        )
         svc = MagicMock()
         svc.approve_request = AsyncMock(return_value=req)
         svc.to_response = AsyncMock(return_value=_response_from_req(req))
@@ -300,7 +308,11 @@ class TestApproveRequest:
 
 class TestRejectRequest:
     def test_pending_to_rejected_success(self, client):
-        req = _make_req(status=ApprovalStatus.REJECTED, rejection_reason="Not needed", rejected_at=datetime.utcnow())
+        req = _make_req(
+            status=ApprovalStatus.REJECTED,
+            rejection_reason="Not needed",
+            rejected_at=datetime.utcnow(),
+        )
         svc = MagicMock()
         svc.reject_request = AsyncMock(return_value=req)
         svc.to_response = AsyncMock(return_value=_response_from_req(req))
@@ -347,6 +359,7 @@ class TestRejectRequest:
 # ===========================================================================
 # 4. SECURITY / USER ISOLATION
 # ===========================================================================
+
 
 class TestUserIsolation:
     def test_cannot_get_another_users_request(self, client):
@@ -402,6 +415,7 @@ class TestUserIsolation:
 # 5. LIST APPROVALS
 # ===========================================================================
 
+
 class TestListApprovals:
     def test_returns_all_statuses(self, client):
         requests = [
@@ -411,6 +425,7 @@ class TestListApprovals:
         ]
         svc = MagicMock()
         svc.list_requests = AsyncMock(return_value=requests)
+
         async def _to_resp(r):
             return _response_from_req(r)
 
@@ -448,6 +463,7 @@ class TestListApprovals:
 # 6. AUDIT LOG TESTS
 # ===========================================================================
 
+
 class TestAuditLogs:
     def test_audit_logs_success_returns_empty(self, client):
         svc = MagicMock()
@@ -476,5 +492,7 @@ class TestAuditLogs:
         client.get(_API_AUDIT)
         svc.get_logs_for_user.assert_called_once()
         call_kwargs = svc.get_logs_for_user.call_args
+        # The first positional arg is user_id=7
+        assert call_kwargs.args[0] == 7
         # The first positional arg is user_id=7
         assert call_kwargs.args[0] == 7

@@ -1,6 +1,7 @@
 """
 FastAPI dependencies (database session, repositories, cache).
 """
+
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,4 +47,3 @@ def get_approval_repository(session: AsyncSession) -> ApprovalRequestRepository:
 
 def get_audit_log_repository(session: AsyncSession) -> AuditLogRepository:
     return AuditLogRepository(session)
-

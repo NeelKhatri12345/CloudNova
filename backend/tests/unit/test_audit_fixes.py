@@ -11,11 +11,33 @@ Covers (in audit order):
   FIX 7 — NAT/ELB rules require a cost signal
   FIX 8/9/10/11/12/13 — misc low-severity hardening
 """
+
 from __future__ import annotations
+from app.integrations.aws.collectors.ecr import ECRCollector
+from app.integrations.aws.collectors.opensearch import OpenSearchCollector
+from app.integrations.aws.collectors.cloudwatch_log_groups import CloudWatchLogGroupCollector
+from app.services.optimization.rules.elb_low_utilization import ELBLowUtilizationRule
+from app.services.optimization.rules.nat_low_utilization import NatLowUtilizationRule
+from app.services.cost_correlation_mapper import (
+    _CE_SUBSTRING_RULES,
+    CE_SERVICE_TO_INVENTORY,
+    map_ce_service_to_inventory,
+)
+from app.services.execution.validation import REQUIRED_PERMISSIONS
+from app.services.optimization.iam_permission_registry import get_rule_iam_metadata
+from app.services.optimization.rules.ec2_stopped_ebs import Ec2StoppedWithEbsRule
+from app.schemas.resource_intelligence import (
+    CostAttributionLevel,
+    DataSourceStatus,
+    ResourceCostIntelligence,
+    ResourceIntelligenceRecord,
+    ResourceMetricsIntelligence,
+)
+from app.services.execution.service import get_supported_rule_ids
+from app.services.approval_service import ApprovalService
 
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -168,8 +190,6 @@ class TestFix1EBSSnapshotPipeline:
 # ---------------------------------------------------------------------------
 # FIX 2 — Approval creation blocks non-executable rules
 # ---------------------------------------------------------------------------
-from app.services.approval_service import ApprovalService
-from app.services.execution.service import get_supported_rule_ids
 
 
 class TestFix2ApprovalRuleGuard:
@@ -196,8 +216,11 @@ class TestFix2ApprovalRuleGuard:
         """
         supported = get_supported_rule_ids()
         expected = [
-            "ec2_idle_underutilized", "ebs_unattached", "ebs_gp2_to_gp3",
-            "s3_lifecycle_opportunity", "elastic_ip_unassociated",
+            "ec2_idle_underutilized",
+            "ebs_unattached",
+            "ebs_gp2_to_gp3",
+            "s3_lifecycle_opportunity",
+            "elastic_ip_unassociated",
             "cloudwatch_log_retention_not_set",
         ]
         for rule_id in expected:
@@ -227,9 +250,13 @@ class TestFix2ApprovalRuleGuard:
         svc = self._mock_service()
         with pytest.raises(ValueError, match="does not support automated execution"):
             await svc.create_request(
-                aws_account_id=1, requester_id=7,
-                rule_id="aurora_idle", resource_id="cluster-abc",
-                resource_type="rds:cluster", region="us-east-1", evidence={},
+                aws_account_id=1,
+                requester_id=7,
+                rule_id="aurora_idle",
+                resource_id="cluster-abc",
+                resource_type="rds:cluster",
+                region="us-east-1",
+                evidence={},
             )
 
     @pytest.mark.asyncio
@@ -237,9 +264,13 @@ class TestFix2ApprovalRuleGuard:
         svc = self._mock_service()
         with pytest.raises(ValueError, match="does not support automated execution"):
             await svc.create_request(
-                aws_account_id=1, requester_id=7,
-                rule_id="lambda_low_invocation_rate", resource_id="my-fn",
-                resource_type="lambda:function", region="us-east-1", evidence={},
+                aws_account_id=1,
+                requester_id=7,
+                rule_id="lambda_low_invocation_rate",
+                resource_id="my-fn",
+                resource_type="lambda:function",
+                region="us-east-1",
+                evidence={},
             )
 
     @pytest.mark.asyncio
@@ -248,9 +279,13 @@ class TestFix2ApprovalRuleGuard:
         svc = self._mock_service()
         with pytest.raises(ValueError, match="does not support automated execution"):
             await svc.create_request(
-                aws_account_id=1, requester_id=7,
-                rule_id="made_up_rule_xyz", resource_id="res-1",
-                resource_type="ec2:instance", region="us-east-1", evidence={},
+                aws_account_id=1,
+                requester_id=7,
+                rule_id="made_up_rule_xyz",
+                resource_id="res-1",
+                resource_type="ec2:instance",
+                region="us-east-1",
+                evidence={},
             )
 
     def test_all_six_executable_rules_in_supported_list(self):
@@ -271,29 +306,28 @@ class TestFix2ApprovalRuleGuard:
         """All recommendation-only rules must NOT appear in the executor registry."""
         supported = set(get_supported_rule_ids())
         recommendation_only = {
-            "rds_idle", "aurora_idle", "lambda_low_invocation_rate",
-            "lambda_memory_rightsizing", "dynamodb_overprovisioned_capacity",
-            "nat_gateway_low_utilization", "elb_low_utilization",
-            "ecr_old_untagged_images", "cloudwatch_log_retention_excessive",
-            "opensearch_low_utilization", "ebs_old_snapshot",
+            "rds_idle",
+            "aurora_idle",
+            "lambda_low_invocation_rate",
+            "lambda_memory_rightsizing",
+            "dynamodb_overprovisioned_capacity",
+            "nat_gateway_low_utilization",
+            "elb_low_utilization",
+            "ecr_old_untagged_images",
+            "cloudwatch_log_retention_excessive",
+            "opensearch_low_utilization",
+            "ebs_old_snapshot",
             "ec2_stopped_with_ebs",
         }
         wrongly_executable = recommendation_only & supported
-        assert not wrongly_executable, \
-            f"These recommendation-only rules are wrongly in executor registry: {wrongly_executable}"
+        assert (
+            not wrongly_executable
+        ), f"These recommendation-only rules are wrongly in executor registry: {wrongly_executable}"
 
 
 # ---------------------------------------------------------------------------
 # FIX 3 — Ec2StoppedWithEbsRule requires attached EBS evidence
 # ---------------------------------------------------------------------------
-from app.schemas.resource_intelligence import (
-    CostAttributionLevel,
-    DataSourceStatus,
-    ResourceCostIntelligence,
-    ResourceIntelligenceRecord,
-    ResourceMetricsIntelligence,
-)
-from app.services.optimization.rules.ec2_stopped_ebs import Ec2StoppedWithEbsRule
 
 
 def _stopped_ec2_record(metadata: dict, status: str = "stopped") -> ResourceIntelligenceRecord:
@@ -326,11 +360,13 @@ class TestFix3Ec2StoppedEbs:
         return self.rule.evaluate(record, cost_start_date=self._date, cost_end_date=self._date)
 
     def test_stopped_with_one_attached_ebs_generates_finding(self):
-        record = _stopped_ec2_record({
-            "instance_type": "t3.medium",
-            "attached_volume_count": 1,
-            "attached_volume_ids": ["vol-111"],
-        })
+        record = _stopped_ec2_record(
+            {
+                "instance_type": "t3.medium",
+                "attached_volume_count": 1,
+                "attached_volume_ids": ["vol-111"],
+            }
+        )
         finding = self._eval(record)
         assert finding is not None
         assert finding.rule_id == "ec2_stopped_with_ebs"
@@ -339,39 +375,48 @@ class TestFix3Ec2StoppedEbs:
         assert "attached_volume_ids" in finding.evidence
 
     def test_stopped_with_multiple_attached_ebs_generates_finding(self):
-        record = _stopped_ec2_record({
-            "instance_type": "c5.xlarge",
-            "attached_volume_count": 3,
-            "attached_volume_ids": ["vol-111", "vol-222", "vol-333"],
-        })
+        record = _stopped_ec2_record(
+            {
+                "instance_type": "c5.xlarge",
+                "attached_volume_count": 3,
+                "attached_volume_ids": ["vol-111", "vol-222", "vol-333"],
+            }
+        )
         finding = self._eval(record)
         assert finding is not None
         assert finding.evidence["attached_volume_count"] == 3
 
     def test_stopped_with_zero_attached_ebs_no_finding(self):
-        record = _stopped_ec2_record({
-            "instance_type": "t3.nano",
-            "attached_volume_count": 0,
-            "attached_volume_ids": [],
-        })
+        record = _stopped_ec2_record(
+            {
+                "instance_type": "t3.nano",
+                "attached_volume_count": 0,
+                "attached_volume_ids": [],
+            }
+        )
         finding = self._eval(record)
         assert finding is None, "Must not fire when no EBS volumes are attached"
 
     def test_running_instance_no_finding(self):
-        record = _stopped_ec2_record({
-            "instance_type": "t3.medium",
-            "attached_volume_count": 2,
-            "attached_volume_ids": ["vol-111", "vol-222"],
-        }, status="running")
+        record = _stopped_ec2_record(
+            {
+                "instance_type": "t3.medium",
+                "attached_volume_count": 2,
+                "attached_volume_ids": ["vol-111", "vol-222"],
+            },
+            status="running",
+        )
         finding = self._eval(record)
         assert finding is None, "Must not fire for running instances"
 
     def test_missing_attachment_metadata_fails_closed(self):
         """When attached_volume_count is absent (pre-fix inventory), fail closed → no finding."""
-        record = _stopped_ec2_record({
-            "instance_type": "t3.medium",
-            # attached_volume_count intentionally absent
-        })
+        record = _stopped_ec2_record(
+            {
+                "instance_type": "t3.medium",
+                # attached_volume_count intentionally absent
+            }
+        )
         finding = self._eval(record)
         assert finding is None, "Must fail closed when attachment metadata is absent"
 
@@ -394,8 +439,7 @@ class TestFix3Ec2StoppedEbs:
         with patch.object(collector, "_get_client") as mock_client_fn:
             mock_client = MagicMock()
             mock_client_fn.return_value = mock_client
-            with patch.object(collector, "_paginate",
-                              return_value=[{"Instances": [instance]}]):
+            with patch.object(collector, "_paginate", return_value=[{"Instances": [instance]}]):
                 resources = collector.collect("us-east-1")
 
         assert len(resources) == 1
@@ -419,8 +463,7 @@ class TestFix3Ec2StoppedEbs:
         with patch.object(collector, "_get_client") as mock_client_fn:
             mock_client = MagicMock()
             mock_client_fn.return_value = mock_client
-            with patch.object(collector, "_paginate",
-                              return_value=[{"Instances": [instance]}]):
+            with patch.object(collector, "_paginate", return_value=[{"Instances": [instance]}]):
                 resources = collector.collect("us-east-1")
 
         assert resources[0].extra["attached_volume_count"] == 0
@@ -430,7 +473,6 @@ class TestFix3Ec2StoppedEbs:
 # ---------------------------------------------------------------------------
 # FIX 4 — IAM registry: no spurious cloudwatch:GetMetricStatistics
 # ---------------------------------------------------------------------------
-from app.services.optimization.iam_permission_registry import get_rule_iam_metadata
 
 
 class TestFix4IAMRegistryCloudWatchPermissions:
@@ -438,22 +480,25 @@ class TestFix4IAMRegistryCloudWatchPermissions:
         meta = get_rule_iam_metadata("nat_gateway_low_utilization")
         assert meta is not None
         all_perms = meta.required_read_permissions + meta.required_mutation_permissions
-        assert "cloudwatch:GetMetricStatistics" not in all_perms, \
-            "nat_gateway_low_utilization must not claim cloudwatch:GetMetricStatistics"
+        assert (
+            "cloudwatch:GetMetricStatistics" not in all_perms
+        ), "nat_gateway_low_utilization must not claim cloudwatch:GetMetricStatistics"
 
     def test_elb_rule_no_cloudwatch_permission(self):
         meta = get_rule_iam_metadata("elb_low_utilization")
         assert meta is not None
         all_perms = meta.required_read_permissions + meta.required_mutation_permissions
-        assert "cloudwatch:GetMetricStatistics" not in all_perms, \
-            "elb_low_utilization must not claim cloudwatch:GetMetricStatistics"
+        assert (
+            "cloudwatch:GetMetricStatistics" not in all_perms
+        ), "elb_low_utilization must not claim cloudwatch:GetMetricStatistics"
 
     def test_opensearch_rule_no_cloudwatch_permission(self):
         meta = get_rule_iam_metadata("opensearch_low_utilization")
         assert meta is not None
         all_perms = meta.required_read_permissions + meta.required_mutation_permissions
-        assert "cloudwatch:GetMetricStatistics" not in all_perms, \
-            "opensearch_low_utilization must not claim cloudwatch:GetMetricStatistics"
+        assert (
+            "cloudwatch:GetMetricStatistics" not in all_perms
+        ), "opensearch_low_utilization must not claim cloudwatch:GetMetricStatistics"
 
     def test_opensearch_rule_has_es_list_tags(self):
         meta = get_rule_iam_metadata("opensearch_low_utilization")
@@ -463,24 +508,26 @@ class TestFix4IAMRegistryCloudWatchPermissions:
         for rule_id in ("cloudwatch_log_retention_not_set", "cloudwatch_log_retention_excessive"):
             meta = get_rule_iam_metadata(rule_id)
             assert meta is not None
-            assert "logs:ListTagsLogGroup" in meta.required_read_permissions, \
-                f"{rule_id} is missing logs:ListTagsLogGroup"
+            assert (
+                "logs:ListTagsLogGroup" in meta.required_read_permissions
+            ), f"{rule_id} is missing logs:ListTagsLogGroup"
 
 
 # ---------------------------------------------------------------------------
 # FIX 5 — S3 lifecycle permission consistency
 # ---------------------------------------------------------------------------
-from app.services.execution.validation import REQUIRED_PERMISSIONS
 
 
 class TestFix5S3PermissionConsistency:
     def test_validation_uses_canonical_s3_action(self):
-        """Validation service must use s3:PutLifecycleConfiguration (not PutBucketLifecycleConfiguration)."""
+        """Validation uses s3:PutLifecycleConfiguration (canonical action name)."""
         perms = REQUIRED_PERMISSIONS.get("s3_lifecycle_opportunity", [])
-        assert "s3:PutLifecycleConfiguration" in perms, \
-            f"Expected s3:PutLifecycleConfiguration, got: {perms}"
-        assert "s3:PutBucketLifecycleConfiguration" not in perms, \
-            "Should not use the non-canonical s3:PutBucketLifecycleConfiguration"
+        assert (
+            "s3:PutLifecycleConfiguration" in perms
+        ), f"Expected s3:PutLifecycleConfiguration, got: {perms}"
+        assert (
+            "s3:PutBucketLifecycleConfiguration" not in perms
+        ), "Should not use the non-canonical s3:PutBucketLifecycleConfiguration"
 
     def test_registry_and_validation_agree_on_s3_permission(self):
         """IAM registry and validation service must expose the same mutation permission."""
@@ -488,19 +535,14 @@ class TestFix5S3PermissionConsistency:
         assert registry_meta is not None
         registry_perms = set(registry_meta.required_mutation_permissions)
         validation_perms = set(REQUIRED_PERMISSIONS.get("s3_lifecycle_opportunity", []))
-        assert registry_perms == validation_perms, (
-            f"Mismatch: registry={registry_perms}, validation={validation_perms}"
-        )
+        assert (
+            registry_perms == validation_perms
+        ), f"Mismatch: registry={registry_perms}, validation={validation_perms}"
 
 
 # ---------------------------------------------------------------------------
 # FIX 6 — OpenSearch CE substring rule uses lowercase needle
 # ---------------------------------------------------------------------------
-from app.services.cost_correlation_mapper import (
-    _CE_SUBSTRING_RULES,
-    CE_SERVICE_TO_INVENTORY,
-    map_ce_service_to_inventory,
-)
 
 
 class TestFix6CESubstringRules:
@@ -525,7 +567,9 @@ class TestFix6CESubstringRules:
     def test_no_duplicate_ce_map_keys(self):
         """CE_SERVICE_TO_INVENTORY must not have duplicate keys (Python silently overwrites)."""
         raw_keys = list(CE_SERVICE_TO_INVENTORY.keys())
-        assert len(raw_keys) == len(set(raw_keys)), "Duplicate keys found in CE_SERVICE_TO_INVENTORY"
+        assert len(raw_keys) == len(
+            set(raw_keys)
+        ), "Duplicate keys found in CE_SERVICE_TO_INVENTORY"
 
     def test_vpc_maps_to_networking_once(self):
         assert map_ce_service_to_inventory("Amazon Virtual Private Cloud") == "networking"
@@ -534,8 +578,6 @@ class TestFix6CESubstringRules:
 # ---------------------------------------------------------------------------
 # FIX 7 — NAT/ELB rules require a cost signal
 # ---------------------------------------------------------------------------
-from app.services.optimization.rules.nat_low_utilization import NatLowUtilizationRule
-from app.services.optimization.rules.elb_low_utilization import ELBLowUtilizationRule
 
 _ACCT = 5
 _AWS = "123456789012"
@@ -546,28 +588,37 @@ class TestFix7NatCostSignal:
 
     def _eval(self, status: str, metadata: dict):
         return self.rule.evaluate_inventory(
-            account_id=_ACCT, aws_account_id=_AWS,
-            resource_id="nat-abc123", region="us-east-1",
-            status=status, metadata=metadata,
+            account_id=_ACCT,
+            aws_account_id=_AWS,
+            resource_id="nat-abc123",
+            region="us-east-1",
+            status=status,
+            metadata=metadata,
         )
 
     def test_active_with_cost_signal_generates_finding(self):
-        finding = self._eval("available", {
-            "vpc_id": "vpc-123",
-            "connectivity_type": "public",
-            "estimated_monthly_cost_usd": 32.4,
-        })
+        finding = self._eval(
+            "available",
+            {
+                "vpc_id": "vpc-123",
+                "connectivity_type": "public",
+                "estimated_monthly_cost_usd": 32.4,
+            },
+        )
         assert finding is not None
         assert finding.rule_id == "nat_gateway_low_utilization"
         assert finding.confidence.value == "low"
 
     def test_active_without_cost_signal_no_finding(self):
         """active + cost unavailable → no finding."""
-        finding = self._eval("available", {
-            "vpc_id": "vpc-123",
-            "connectivity_type": "public",
-            # estimated_monthly_cost_usd intentionally absent
-        })
+        finding = self._eval(
+            "available",
+            {
+                "vpc_id": "vpc-123",
+                "connectivity_type": "public",
+                # estimated_monthly_cost_usd intentionally absent
+            },
+        )
         assert finding is None, "Must not generate a finding when cost is unavailable"
 
     def test_active_with_zero_cost_no_finding(self):
@@ -611,27 +662,36 @@ class TestFix7ELBCostSignal:
 
     def _eval(self, status: str, metadata: dict):
         return self.rule.evaluate_inventory(
-            account_id=_ACCT, aws_account_id=_AWS,
+            account_id=_ACCT,
+            aws_account_id=_AWS,
             resource_id="arn:aws:elasticloadbalancing:us-east-1:123:lb/app/my-lb/abc",
-            region="us-east-1", status=status, metadata=metadata,
+            region="us-east-1",
+            status=status,
+            metadata=metadata,
         )
 
     def test_active_with_cost_signal_generates_finding(self):
-        finding = self._eval("active", {
-            "type": "application",
-            "scheme": "internet-facing",
-            "estimated_monthly_cost_usd": 5.76,
-        })
+        finding = self._eval(
+            "active",
+            {
+                "type": "application",
+                "scheme": "internet-facing",
+                "estimated_monthly_cost_usd": 5.76,
+            },
+        )
         assert finding is not None
         assert finding.rule_id == "elb_low_utilization"
         assert finding.confidence.value == "low"
 
     def test_active_without_cost_signal_no_finding(self):
         """active + cost unavailable → no finding."""
-        finding = self._eval("active", {
-            "type": "application",
-            # estimated_monthly_cost_usd intentionally absent
-        })
+        finding = self._eval(
+            "active",
+            {
+                "type": "application",
+                # estimated_monthly_cost_usd intentionally absent
+            },
+        )
         assert finding is None
 
     def test_provisioning_state_no_finding(self):
@@ -672,7 +732,6 @@ class TestFix7ELBCostSignal:
 # ---------------------------------------------------------------------------
 # FIX 10 — CloudWatch log group tag retrieval
 # ---------------------------------------------------------------------------
-from app.integrations.aws.collectors.cloudwatch_log_groups import CloudWatchLogGroupCollector
 
 
 class TestFix10CloudWatchLogTags:
@@ -687,6 +746,7 @@ class TestFix10CloudWatchLogTags:
 
     def test_tags_empty_on_access_denied(self):
         from botocore.exceptions import ClientError
+
         mock_client = MagicMock()
         mock_client.list_tags_log_group.side_effect = ClientError(
             {"Error": {"Code": "AccessDeniedException", "Message": "denied"}},
@@ -724,7 +784,6 @@ class TestFix10CloudWatchLogTags:
 # ---------------------------------------------------------------------------
 # FIX 11 — OpenSearch domain tag retrieval
 # ---------------------------------------------------------------------------
-from app.integrations.aws.collectors.opensearch import OpenSearchCollector
 
 
 class TestFix11OpenSearchTags:
@@ -734,12 +793,14 @@ class TestFix11OpenSearchTags:
         mock_client.list_tags.return_value = {
             "TagList": [{"Key": "Env", "Value": "prod"}, {"Key": "Team", "Value": "search"}]
         }
-        tags = collector._get_domain_tags("arn:aws:es:us-east-1:123:domain/my-domain",
-                                          client=mock_client)
+        tags = collector._get_domain_tags(
+            "arn:aws:es:us-east-1:123:domain/my-domain", client=mock_client
+        )
         assert tags == {"Env": "prod", "Team": "search"}
 
     def test_tags_empty_on_access_denied(self):
         from botocore.exceptions import ClientError
+
         collector = OpenSearchCollector.__new__(OpenSearchCollector)
         mock_client = MagicMock()
         mock_client.list_tags.side_effect = ClientError(
@@ -760,7 +821,6 @@ class TestFix11OpenSearchTags:
 # ---------------------------------------------------------------------------
 # FIX 12 — ECR image scan pagination (not limited to first 100)
 # ---------------------------------------------------------------------------
-from app.integrations.aws.collectors.ecr import ECRCollector
 
 
 class TestFix12ECRImagePagination:
@@ -770,8 +830,9 @@ class TestFix12ECRImagePagination:
         """
         collector = ECRCollector.__new__(ECRCollector)
         # Build 150 image IDs
-        image_ids = [{"imageDigest": f"sha256:{'a'*64}", "imageTag": f"tag-{i}"}
-                     for i in range(150)]
+        image_ids = [
+            {"imageDigest": f"sha256:{'a'*64}", "imageTag": f"tag-{i}"} for i in range(150)
+        ]
 
         really_old_dt = datetime(2020, 1, 1, tzinfo=timezone.utc)
         recent_dt = datetime(2025, 6, 1, tzinfo=timezone.utc)
@@ -796,14 +857,11 @@ class TestFix12ECRImagePagination:
     def test_single_batch_under_100_images(self):
         """For repos with < 100 images, only one batch should be called."""
         collector = ECRCollector.__new__(ECRCollector)
-        image_ids = [{"imageDigest": f"sha256:{'b'*64}", "imageTag": f"tag-{i}"}
-                     for i in range(50)]
+        image_ids = [{"imageDigest": f"sha256:{'b'*64}", "imageTag": f"tag-{i}"} for i in range(50)]
 
         mock_client = MagicMock()
         mock_client.describe_images.return_value = {
-            "imageDetails": [
-                {"imagePushedAt": datetime(2024, 3, 15, tzinfo=timezone.utc)}
-            ]
+            "imageDetails": [{"imagePushedAt": datetime(2024, 3, 15, tzinfo=timezone.utc)}]
         }
         result = collector._get_oldest_image_date(mock_client, "my-repo", image_ids)
         mock_client.describe_images.assert_called_once()
@@ -812,17 +870,17 @@ class TestFix12ECRImagePagination:
     def test_batch_failure_skipped_gracefully(self):
         """If one describe_images batch fails, the remaining batches still run."""
         collector = ECRCollector.__new__(ECRCollector)
-        image_ids = [{"imageDigest": f"sha256:{'c'*64}", "imageTag": f"tag-{i}"}
-                     for i in range(150)]
+        image_ids = [
+            {"imageDigest": f"sha256:{'c'*64}", "imageTag": f"tag-{i}"} for i in range(150)
+        ]
 
         call_count = {"n": 0}
+
         def describe_side(repositoryName, imageIds):
             call_count["n"] += 1
             if call_count["n"] == 1:
                 raise RuntimeError("transient error on first batch")
-            return {"imageDetails": [
-                {"imagePushedAt": datetime(2023, 5, 1, tzinfo=timezone.utc)}
-            ]}
+            return {"imageDetails": [{"imagePushedAt": datetime(2023, 5, 1, tzinfo=timezone.utc)}]}
 
         mock_client = MagicMock()
         mock_client.describe_images.side_effect = describe_side
@@ -835,4 +893,5 @@ class TestFix12ECRImagePagination:
 # ---------------------------------------------------------------------------
 # FIX 13 — No duplicate CE map keys
 # (covered by TestFix6CESubstringRules.test_no_duplicate_ce_map_keys above)
+# ---------------------------------------------------------------------------
 # ---------------------------------------------------------------------------

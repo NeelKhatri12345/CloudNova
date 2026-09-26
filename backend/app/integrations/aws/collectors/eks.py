@@ -4,6 +4,7 @@ Amazon EKS cluster collector.
 list_clusters returns only names; describe_cluster provides status, ARN,
 Kubernetes version, and other details.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -54,16 +55,13 @@ class EKSClusterCollector(BaseCollector):
                                 "role_arn": cluster.get("roleArn"),
                                 "endpoint": cluster.get("endpoint"),
                                 "logging_enabled": bool(
-                                    cluster.get("logging", {})
-                                    .get("clusterLogging", [])
+                                    cluster.get("logging", {}).get("clusterLogging", [])
                                 ),
                             },
                         )
                     )
                 except Exception as exc:
-                    logger.error(
-                        "EKS describe_cluster failed for %s in %s: %s", name, region, exc
-                    )
+                    logger.error("EKS describe_cluster failed for %s in %s: %s", name, region, exc)
 
         except Exception as exc:
             logger.error("EKS collector failed in %s: %s", region, exc)

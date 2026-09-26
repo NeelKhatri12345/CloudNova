@@ -1,6 +1,7 @@
 """
 Authentication request/response schemas.
 """
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -8,7 +9,10 @@ class UserRegister(BaseModel):
     email: EmailStr
     username: str = Field(
         pattern=r"^[a-zA-Z0-9._-]{3,30}$",
-        description="3–30 characters. Allowed: letters, digits, dot (.), underscore (_), hyphen (-).",
+        description=(
+            "3–30 characters. Allowed: letters, digits, dot (.), "
+            "underscore (_), hyphen (-)."
+        ),
     )
     password: str = Field(min_length=8, max_length=128)
 

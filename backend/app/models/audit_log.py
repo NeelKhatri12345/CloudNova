@@ -1,6 +1,7 @@
 """
 AuditLog ORM model.
 """
+
 from typing import TYPE_CHECKING, Optional, Any, Dict
 
 from sqlalchemy import Enum, ForeignKey, String

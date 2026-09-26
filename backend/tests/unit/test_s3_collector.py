@@ -1,10 +1,10 @@
 """Focused unit tests for S3Collector lifecycle metadata."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-import pytest
 from botocore.exceptions import ClientError
 
 from app.integrations.aws.collectors.s3 import S3Collector
@@ -30,9 +30,7 @@ def _mock_client(*, lifecycle_response=None, lifecycle_error=None):
         "Buckets": [{"Name": "my-bucket", "CreationDate": _NOW}]
     }
     mock_client.get_bucket_location.return_value = {"LocationConstraint": "us-west-2"}
-    mock_client.get_bucket_tagging.return_value = {
-        "TagSet": [{"Key": "env", "Value": "prod"}]
-    }
+    mock_client.get_bucket_tagging.return_value = {"TagSet": [{"Key": "env", "Value": "prod"}]}
     if lifecycle_error is not None:
         mock_client.get_bucket_lifecycle_configuration.side_effect = lifecycle_error
     else:

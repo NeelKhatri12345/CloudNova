@@ -1,6 +1,7 @@
 """
 EC2 idle / underutilized instance rule.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -97,7 +98,9 @@ class Ec2IdleRule:
 
         confidence = FindingConfidence.HIGH if low_network_confirmed else FindingConfidence.MEDIUM
         monthly_savings, currency = monthly_savings_from_record(
-            record, cost_start_date, cost_end_date,
+            record,
+            cost_start_date,
+            cost_end_date,
         )
 
         return build_finding(

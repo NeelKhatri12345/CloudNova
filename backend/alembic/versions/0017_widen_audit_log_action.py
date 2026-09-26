@@ -7,6 +7,7 @@ The column was created as VARCHAR(16) from the original six audit_action enum
 names (max length REQUEST_APPROVAL). Later AuditAction members such as
 terraform_binding_updated exceed 16 characters and caused insert failures.
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa

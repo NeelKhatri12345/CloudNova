@@ -4,6 +4,7 @@ Executor for rule: s3_lifecycle_opportunity
 Dry-run action: apply a lifecycle policy to an S3 bucket.
 Live action: fetch existing rules, append/merge auto-transition rule, put rules back.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -53,7 +54,10 @@ class S3LifecycleExecutor(OptimizationExecutor):
         if is_dry_run:
             note = ""
             if not dry_run and not settings.ENABLE_AWS_MUTATIONS:
-                note = " (Note: Live execution was requested but is disabled by ENABLE_AWS_MUTATIONS=false settings)"
+                note = (
+                    " (Note: Live execution was requested but is disabled by "
+                    "ENABLE_AWS_MUTATIONS=false settings)"
+                )
 
             message = (
                 f"[DRY RUN] Would apply a lifecycle policy to S3 bucket "
@@ -93,7 +97,12 @@ class S3LifecycleExecutor(OptimizationExecutor):
                 existing_rules = lifecycle_resp.get("Rules", [])
             except Exception as get_exc:
                 # Handle ClientError dynamically without importing botocore.exceptions
-                if get_exc.__class__.__name__ == "ClientError" and getattr(get_exc, "response", {}).get("Error", {}).get("Code") == "NoSuchLifecycleConfiguration":
+                response = getattr(get_exc, "response", {})
+                error_code = response.get("Error", {}).get("Code")
+                if (
+                    get_exc.__class__.__name__ == "ClientError"
+                    and error_code == "NoSuchLifecycleConfiguration"
+                ):
                     existing_rules = []
                 else:
                     raise get_exc
@@ -112,8 +121,9 @@ class S3LifecycleExecutor(OptimizationExecutor):
             )
 
             message = (
-                f"Successfully applied S3 lifecycle configuration to bucket '{request.resource_id}' "
-                f"in region '{request.region}' (Total rules: {len(merged_rules)})."
+                f"Successfully applied S3 lifecycle configuration to bucket "
+                f"'{request.resource_id}' in region '{request.region}' "
+                f"(Total rules: {len(merged_rules)})."
             )
 
             return ExecutionResult(
@@ -141,7 +151,10 @@ class S3LifecycleExecutor(OptimizationExecutor):
                 resource_id=request.resource_id,
                 resource_type=request.resource_type,
                 region=request.region,
-                message=f"Failed to put S3 lifecycle configuration for bucket '{request.resource_id}': {exc}",
+                message=(
+                    f"Failed to put S3 lifecycle configuration for bucket "
+                    f"'{request.resource_id}': {exc}"
+                ),
                 error=str(exc),
                 details={
                     "bucket_name": request.resource_id,

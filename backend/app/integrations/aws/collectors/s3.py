@@ -6,6 +6,7 @@ the region the client points at.  We fetch each bucket's region via
 GetBucketLocation and attach it, but the collector is only called once
 (with the account's default region) from InventoryService.
 """
+
 from typing import List, Optional
 
 from botocore.exceptions import BotoCoreError, ClientError

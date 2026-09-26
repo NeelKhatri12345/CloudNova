@@ -5,9 +5,9 @@ list_tables returns only table names; a second describe_table call is needed
 for status, ARN and capacity details.  We batch these so one region scan
 costs O(N) DescribeTable calls.
 """
+
 from typing import List
 
-from botocore.exceptions import ClientError
 
 from app.core.logging import get_logger
 from app.integrations.aws.collectors.base import BaseCollector
@@ -58,12 +58,12 @@ class DynamoDBCollector(BaseCollector):
                                 "billing_mode": table.get("BillingModeSummary", {}).get(
                                     "BillingMode", "PROVISIONED"
                                 ),
-                                "read_capacity": table.get(
-                                    "ProvisionedThroughput", {}
-                                ).get("ReadCapacityUnits"),
-                                "write_capacity": table.get(
-                                    "ProvisionedThroughput", {}
-                                ).get("WriteCapacityUnits"),
+                                "read_capacity": table.get("ProvisionedThroughput", {}).get(
+                                    "ReadCapacityUnits"
+                                ),
+                                "write_capacity": table.get("ProvisionedThroughput", {}).get(
+                                    "WriteCapacityUnits"
+                                ),
                                 "deletion_protection": table.get("DeletionProtectionEnabled"),
                                 "global_table_version": table.get("GlobalTableVersion"),
                                 "replicas": len(table.get("Replicas", [])),

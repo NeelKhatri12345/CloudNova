@@ -1,6 +1,7 @@
 """
 Health Check Endpoints
 """
+
 from fastapi import APIRouter, status
 from pydantic import BaseModel
 from datetime import datetime
@@ -17,6 +18,7 @@ router = APIRouter()
 
 class HealthResponse(BaseModel):
     """Health check response schema"""
+
     status: str
     environment: str
     version: str
@@ -26,6 +28,7 @@ class HealthResponse(BaseModel):
 
 class ReadinessResponse(BaseModel):
     """Readiness check response schema"""
+
     status: str
     database: bool
     cache: bool
@@ -42,7 +45,7 @@ class ReadinessResponse(BaseModel):
 async def health_check() -> HealthResponse:
     """
     Basic health check endpoint
-    
+
     Returns:
         Health status information
     """
@@ -66,27 +69,27 @@ async def health_check() -> HealthResponse:
 async def readiness_check() -> ReadinessResponse:
     """
     Readiness check endpoint
-    
+
     Checks if the application and its dependencies are ready to serve requests
-    
+
     Returns:
         Readiness status information
     """
     # Check database connection
     db_healthy = await check_db_connection()
-    
+
     # Check Redis connection
     cache_healthy = cache_client.check_health()
-    
+
     # Determine overall status
     overall_status = "ready" if (db_healthy and cache_healthy) else "not_ready"
-    
+
     # Log if any service is unhealthy
     if not db_healthy:
         logger.warning("Database health check failed")
     if not cache_healthy:
         logger.warning("Cache health check failed")
-    
+
     return ReadinessResponse(
         status=overall_status,
         database=db_healthy,

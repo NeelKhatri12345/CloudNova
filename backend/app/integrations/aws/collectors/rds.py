@@ -1,6 +1,7 @@
 """
 RDS instance collector.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -19,7 +20,9 @@ class RDSCollector(BaseCollector):
         try:
             client = self._get_client(region_name=region)
             instances = self._paginate(
-                client, "describe_db_instances", "DBInstances",
+                client,
+                "describe_db_instances",
+                "DBInstances",
             )
             for db in instances:
                 # RDS tags come from ARN-based list_tags_for_resource;

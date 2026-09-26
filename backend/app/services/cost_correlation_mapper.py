@@ -5,9 +5,10 @@ Cost Explorer exposes SERVICE × REGION granularity only.  This module provides
 the normalization layer needed to join CE rows with ``CloudResource`` records
 without falsely claiming resource-level billing data.
 """
+
 from __future__ import annotations
 
-from typing import Dict, FrozenSet, List, Optional, Tuple
+from typing import Dict, FrozenSet, Optional, Tuple
 
 # Inventory services whose CE rows commonly carry an empty / global region.
 GLOBAL_INVENTORY_SERVICES: FrozenSet[str] = frozenset({"cloudfront", "route53", "s3"})

@@ -3,6 +3,7 @@ Low-level AWS CloudWatch integration for EC2, RDS/Aurora, Lambda, and EBS metric
 
 Uses ``GetMetricStatistics`` against each resource's regional CloudWatch endpoint.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone

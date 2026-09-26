@@ -7,10 +7,9 @@ This is a review recommendation — NOT an automatic deletion.
 Future enhancement: integrate cloudwatch:GetMetricStatistics for RequestCount /
 ProcessedBytes to provide stronger utilization evidence.
 """
+
 from __future__ import annotations
 
-from datetime import date
-from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from app.schemas.inventory import ResourceType

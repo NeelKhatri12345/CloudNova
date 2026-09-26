@@ -5,6 +5,7 @@ CloudFront is global — distributions exist across all regions but are managed
 through a single global endpoint (no region parameter).  This collector is
 registered as a GLOBAL_COLLECTOR and runs once per sync.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -27,9 +28,7 @@ class CloudFrontCollector(BaseCollector):
         try:
             # CloudFront requires us-east-1 as endpoint region
             client = self._get_client(region_name="us-east-1")
-            distributions = self._paginate(
-                client, "list_distributions", "DistributionList"
-            )
+            distributions = self._paginate(client, "list_distributions", "DistributionList")
             # list_distributions returns a DistributionList dict, not a flat list
             # The paginator unwraps one level; items come back as the dict itself.
             # Handle both the paginated wrapper and direct item list.
@@ -40,9 +39,7 @@ class CloudFrontCollector(BaseCollector):
                 elif isinstance(item, dict) and "Id" in item:
                     items.append(item)
 
-            logger.info(
-                "CloudFront list_distributions returned %d distribution(s)", len(items)
-            )
+            logger.info("CloudFront list_distributions returned %d distribution(s)", len(items))
 
             for dist in items:
                 dist_id = dist.get("Id", "")

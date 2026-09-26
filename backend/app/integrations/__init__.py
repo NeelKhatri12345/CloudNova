@@ -14,15 +14,15 @@ Example:
     import httpx
     from app.core.config import settings
     from app.core.logging import get_logger
-    
+
     logger = get_logger(__name__)
-    
+
     class EmailServiceIntegration:
         def __init__(self):
             self.api_key = settings.EMAIL_API_KEY
             self.base_url = "https://api.emailservice.com"
             self.client = httpx.AsyncClient()
-        
+
         async def send_email(self, to: str, subject: str, body: str) -> bool:
             try:
                 response = await self.client.post(
@@ -36,7 +36,7 @@ Example:
             except Exception as e:
                 logger.error(f"Failed to send email: {e}")
                 return False
-        
+
         async def close(self):
             await self.client.aclose()
 """

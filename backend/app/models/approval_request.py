@@ -1,6 +1,7 @@
 """
 ApprovalRequest ORM model.
 """
+
 from decimal import Decimal
 from typing import TYPE_CHECKING, Optional, Any, Dict
 from datetime import datetime
@@ -52,7 +53,9 @@ class ApprovalRequest(BaseModel):
     approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     rejected_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
-    aws_account: Mapped["AWSAccount"] = relationship("AWSAccount", back_populates="approval_requests")
+    aws_account: Mapped["AWSAccount"] = relationship(
+        "AWSAccount", back_populates="approval_requests"
+    )
     requester: Mapped[Optional["User"]] = relationship("User", foreign_keys=[requester_id])
     approver: Mapped[Optional["User"]] = relationship("User", foreign_keys=[approver_id])
     savings_measurement: Mapped[Optional["SavingsMeasurement"]] = relationship(

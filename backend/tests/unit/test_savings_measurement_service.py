@@ -1,6 +1,7 @@
 """
 Unit tests for SavingsMeasurementService.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -10,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
-from app.models.enums import ApprovalStatus, SavingsMeasurementBasis, SavingsMeasurementStatus
+from app.models.enums import ApprovalStatus, SavingsMeasurementStatus
 from app.schemas.cost_correlation import CostAttributionLevel, CorrelatedResourceCost
 from app.services.savings_measurement_service import SavingsMeasurementService
 
@@ -151,7 +152,9 @@ class TestSavingsCalculation:
             mock_dt.now.return_value = datetime(2026, 8, 10, tzinfo=timezone.utc)
             mock_dt.fromisoformat = datetime.fromisoformat
             payload = await service._build_measurement_payload(
-                _USER_ID, approval, "ec2",
+                _USER_ID,
+                approval,
+                "ec2",
             )
 
         assert payload["measurement_status"] == SavingsMeasurementStatus.MEASURED
@@ -174,7 +177,9 @@ class TestSavingsCalculation:
             mock_dt.now.return_value = datetime(2026, 8, 10, tzinfo=timezone.utc)
             mock_dt.fromisoformat = datetime.fromisoformat
             payload = await service._build_measurement_payload(
-                _USER_ID, approval, "ec2",
+                _USER_ID,
+                approval,
+                "ec2",
             )
 
         assert payload["measurement_status"] == SavingsMeasurementStatus.MEASURED
@@ -195,7 +200,9 @@ class TestSavingsCalculation:
             mock_dt.now.return_value = datetime(2026, 8, 10, tzinfo=timezone.utc)
             mock_dt.fromisoformat = datetime.fromisoformat
             payload = await service._build_measurement_payload(
-                _USER_ID, approval, "ec2",
+                _USER_ID,
+                approval,
+                "ec2",
             )
 
         assert payload["measurement_status"] == SavingsMeasurementStatus.MEASURED
@@ -208,7 +215,9 @@ class TestSavingsCalculation:
             mock_dt.now.return_value = datetime(2026, 7, 16, tzinfo=timezone.utc)
             mock_dt.fromisoformat = datetime.fromisoformat
             payload = await service._build_measurement_payload(
-                _USER_ID, approval, "ec2",
+                _USER_ID,
+                approval,
+                "ec2",
             )
 
         assert payload["measurement_status"] == SavingsMeasurementStatus.AWAITING_DATA
@@ -226,7 +235,9 @@ class TestSavingsCalculation:
             mock_dt.now.return_value = datetime(2026, 8, 10, tzinfo=timezone.utc)
             mock_dt.fromisoformat = datetime.fromisoformat
             payload = await service._build_measurement_payload(
-                _USER_ID, approval, "ec2",
+                _USER_ID,
+                approval,
+                "ec2",
             )
 
         assert payload["measurement_status"] == SavingsMeasurementStatus.INSUFFICIENT_DATA

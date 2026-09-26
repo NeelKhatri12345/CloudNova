@@ -7,6 +7,7 @@ boto3 client: uses the ``"opensearch"`` service name (the current boto3 client f
 Amazon OpenSearch Service).  The IAM action namespace remains ``es:*`` for backward
 compatibility — AWS did not rename the IAM prefix when the service was rebranded.
 """
+
 from __future__ import annotations
 
 from typing import List
@@ -54,16 +55,16 @@ class OpenSearchCollector(BaseCollector):
                         if resource:
                             resources.append(resource)
                 except Exception as exc:
-                    logger.error(
-                        "OpenSearch describe_domains batch failed in %s: %s", region, exc
-                    )
+                    logger.error("OpenSearch describe_domains batch failed in %s: %s", region, exc)
 
         except Exception as exc:
             logger.error("OpenSearch collector failed in %s: %s", region, exc)
             raise
         return resources
 
-    def _normalize_domain(self, domain: dict, region: str, *, client=None) -> InventoryResource | None:
+    def _normalize_domain(
+        self, domain: dict, region: str, *, client=None
+    ) -> InventoryResource | None:
         try:
             domain_name = domain.get("DomainName", "")
             arn = domain.get("ARN", "")
@@ -108,9 +109,9 @@ class OpenSearchCollector(BaseCollector):
                     "encryption_at_rest": domain.get("EncryptionAtRestOptions", {}).get(
                         "Enabled", False
                     ),
-                    "node_to_node_encryption": domain.get(
-                        "NodeToNodeEncryptionOptions", {}
-                    ).get("Enabled", False),
+                    "node_to_node_encryption": domain.get("NodeToNodeEncryptionOptions", {}).get(
+                        "Enabled", False
+                    ),
                     "vpc_enabled": bool(domain.get("VPCOptions")),
                 },
             )
@@ -129,6 +130,12 @@ class OpenSearchCollector(BaseCollector):
             return {}
         try:
             _client = client or self._get_client(region_name=None)
+            resp = _client.list_tags(ARN=arn)
+            tag_list = resp.get("TagList", [])
+            return {t["Key"]: t["Value"] for t in tag_list}
+        except Exception as exc:
+            logger.debug("OpenSearch list_tags failed for %s (non-fatal): %s", arn, exc)
+            return {}
             resp = _client.list_tags(ARN=arn)
             tag_list = resp.get("TagList", [])
             return {t["Key"]: t["Value"] for t in tag_list}

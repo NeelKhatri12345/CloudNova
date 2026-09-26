@@ -12,12 +12,13 @@ Important
 * Resources without matching cost receive ``cost=null`` (not zero).
 * Unmatched CE cost and unmatched resources are returned explicitly.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
-from typing import DefaultDict, Dict, List, Optional, Tuple
+from typing import DefaultDict, Dict, List, Optional, Set, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,7 +83,9 @@ class CostCorrelationService:
             )
 
         cost_rows = await self.cost_repo.list_all_by_date_range(
-            account.id, start_date, end_date,
+            account.id,
+            start_date,
+            end_date,
         )
         resources = await self.inventory_repo.list_by_account(account.id)
 
@@ -106,7 +109,8 @@ class CostCorrelationService:
             if not billable:
                 correlated.append(
                     self._resource_entry(
-                        account, resource,
+                        account,
+                        resource,
                         cost=None,
                         currency=None,
                         attribution=CostAttributionLevel.NONE,
@@ -131,7 +135,9 @@ class CostCorrelationService:
             peers = billable_by_bucket.get(key, [])
 
             # Fall back to global cost pool for global services (e.g. S3 global CE cost)
-            if (pool is None or pool.total <= _ZERO) and resource.service in GLOBAL_INVENTORY_SERVICES:
+            if (
+                pool is None or pool.total <= _ZERO
+            ) and resource.service in GLOBAL_INVENTORY_SERVICES:
                 global_key = (resource.service, "global")
                 global_pool = pools.get(global_key)
                 if global_pool is not None and global_pool.total > _ZERO:
@@ -142,7 +148,8 @@ class CostCorrelationService:
             if pool is None or pool.total <= _ZERO or not peers:
                 correlated.append(
                     self._resource_entry(
-                        account, resource,
+                        account,
+                        resource,
                         cost=None,
                         currency=None,
                         attribution=CostAttributionLevel.NONE,

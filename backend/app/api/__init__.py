@@ -1,4 +1,5 @@
 """API Routes Package"""
+
 from fastapi import APIRouter
 
 from app.api import (

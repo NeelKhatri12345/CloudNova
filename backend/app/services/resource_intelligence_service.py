@@ -6,6 +6,7 @@ Combines existing services without modifying their behavior:
 * Cost correlation (``CostCorrelationService``)
 * CloudWatch metrics (EC2 / EBS / RDS / Lambda metric services)
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -42,14 +43,16 @@ from app.services.dynamodb_metrics_service import DynamoDBMetricsService
 
 logger = get_logger(__name__)
 
-_SUPPORTED_TYPES = frozenset({
-    ResourceType.EC2_INSTANCE.value,
-    ResourceType.EBS_VOLUME.value,
-    ResourceType.RDS_INSTANCE.value,
-    ResourceType.RDS_CLUSTER.value,
-    ResourceType.LAMBDA_FUNCTION.value,
-    ResourceType.DYNAMODB_TABLE.value,
-})
+_SUPPORTED_TYPES = frozenset(
+    {
+        ResourceType.EC2_INSTANCE.value,
+        ResourceType.EBS_VOLUME.value,
+        ResourceType.RDS_INSTANCE.value,
+        ResourceType.RDS_CLUSTER.value,
+        ResourceType.LAMBDA_FUNCTION.value,
+        ResourceType.DYNAMODB_TABLE.value,
+    }
+)
 
 
 class ResourceIntelligenceService:
@@ -81,7 +84,9 @@ class ResourceIntelligenceService:
     ) -> ResourceIntelligenceResponse:
         """Return intelligence records for supported resources in one account."""
         account = await resolve_metrics_account(
-            self.accounts_repo, user_id, account_id,
+            self.accounts_repo,
+            user_id,
+            account_id,
         )
 
         if resource_type is not None and resource_type not in _SUPPORTED_TYPES:
@@ -104,7 +109,8 @@ class ResourceIntelligenceService:
         )
 
         candidates = [
-            r for r in inventory
+            r
+            for r in inventory
             if r.resource_type in _SUPPORTED_TYPES
             and not (r.resource_metadata or {}).get("is_default")
             and not (r.resource_metadata or {}).get("is_aws_managed")
@@ -211,7 +217,10 @@ class ResourceIntelligenceService:
     ) -> Tuple[Dict[Tuple[str, str], object], Optional[str]]:
         try:
             response = await self.cost_correlation.get_correlation(
-                user_id, account_id, start_date, end_date,
+                user_id,
+                account_id,
+                start_date,
+                end_date,
             )
         except HTTPException as exc:
             return {}, exc.detail
@@ -219,10 +228,7 @@ class ResourceIntelligenceService:
             logger.error("[resource-intelligence] cost correlation failed: %s", exc)
             return {}, str(exc)
 
-        cost_map = {
-            (item.resource_id, item.resource_type): item
-            for item in response.resources
-        }
+        cost_map = {(item.resource_id, item.resource_type): item for item in response.resources}
         return cost_map, None
 
     def _build_cost_intelligence(

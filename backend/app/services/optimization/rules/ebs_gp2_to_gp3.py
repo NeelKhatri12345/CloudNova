@@ -1,6 +1,7 @@
 """
 EBS gp2 → gp3 migration recommendation rule.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -50,9 +51,9 @@ class EbsGp2ToGp3Rule:
                 cost_end_date,
             )
             if window_monthly is not None:
-                monthly_savings = (
-                    window_monthly * GP2_TO_GP3_SAVINGS_RATIO
-                ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                monthly_savings = (window_monthly * GP2_TO_GP3_SAVINGS_RATIO).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
                 currency = record.currency
                 confidence = FindingConfidence.MEDIUM
 
@@ -69,9 +70,7 @@ class EbsGp2ToGp3Rule:
                 "observed_window_cost": str(record.cost) if record.cost is not None else None,
                 "savings_ratio_applied": str(GP2_TO_GP3_SAVINGS_RATIO),
                 "savings_basis": (
-                    "observed_correlated_cost"
-                    if monthly_savings is not None
-                    else "none"
+                    "observed_correlated_cost" if monthly_savings is not None else "none"
                 ),
             },
             confidence=confidence,

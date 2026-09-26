@@ -1,4 +1,5 @@
 """Unit tests for OptimizationEngine and individual rules."""
+
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -108,7 +109,9 @@ class TestEc2IdleRule:
             cost=Decimal("31.00"),
         )
         finding = rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
+            record,
+            cost_start_date=_COST_START,
+            cost_end_date=_COST_END,
         )
         assert finding is not None
         assert finding.rule_id == "ec2_idle_underutilized"
@@ -118,9 +121,14 @@ class TestEc2IdleRule:
     def test_negative_high_cpu_no_finding(self):
         rule = Ec2IdleRule()
         record = _intel_record(metrics=_cpu_metrics(["40"] * 8))
-        assert rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
-        ) is None
+        assert (
+            rule.evaluate(
+                record,
+                cost_start_date=_COST_START,
+                cost_end_date=_COST_END,
+            )
+            is None
+        )
 
     def test_insufficient_data_when_metrics_unavailable(self):
         rule = Ec2IdleRule()
@@ -131,7 +139,9 @@ class TestEc2IdleRule:
             ),
         )
         finding = rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
+            record,
+            cost_start_date=_COST_START,
+            cost_end_date=_COST_END,
         )
         assert finding is not None
         assert finding.confidence == FindingConfidence.INSUFFICIENT_DATA
@@ -149,7 +159,9 @@ class TestEbsUnattachedRule:
             cost=Decimal("15.00"),
         )
         finding = rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
+            record,
+            cost_start_date=_COST_START,
+            cost_end_date=_COST_END,
         )
         assert finding is not None
         assert finding.rule_id == "ebs_unattached"
@@ -164,9 +176,14 @@ class TestEbsUnattachedRule:
             status="in-use",
             metadata={"attached_to": "i-abc"},
         )
-        assert rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
-        ) is None
+        assert (
+            rule.evaluate(
+                record,
+                cost_start_date=_COST_START,
+                cost_end_date=_COST_END,
+            )
+            is None
+        )
 
 
 class TestEbsGp2ToGp3Rule:
@@ -181,7 +198,9 @@ class TestEbsGp2ToGp3Rule:
             cost=Decimal("50.00"),
         )
         finding = rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
+            record,
+            cost_start_date=_COST_START,
+            cost_end_date=_COST_END,
         )
         assert finding is not None
         assert finding.estimated_monthly_savings == Decimal("10.00")
@@ -195,7 +214,9 @@ class TestEbsGp2ToGp3Rule:
             metadata={"volume_type": "gp2"},
         )
         finding = rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
+            record,
+            cost_start_date=_COST_START,
+            cost_end_date=_COST_END,
         )
         assert finding is not None
         assert finding.estimated_monthly_savings is None
@@ -208,9 +229,14 @@ class TestEbsGp2ToGp3Rule:
             service="ebs",
             metadata={"volume_type": "gp3"},
         )
-        assert rule.evaluate(
-            record, cost_start_date=_COST_START, cost_end_date=_COST_END,
-        ) is None
+        assert (
+            rule.evaluate(
+                record,
+                cost_start_date=_COST_START,
+                cost_end_date=_COST_END,
+            )
+            is None
+        )
 
 
 class TestS3LifecycleRule:
@@ -230,14 +256,17 @@ class TestS3LifecycleRule:
 
     def test_negative_when_no_lifecycle_metadata(self):
         rule = S3LifecycleRule()
-        assert rule.evaluate_inventory(
-            account_id=_ACCOUNT_DB_ID,
-            aws_account_id=_AWS_ACCOUNT_ID,
-            resource_id="my-bucket",
-            region="us-east-1",
-            status="available",
-            metadata={},
-        ) is None
+        assert (
+            rule.evaluate_inventory(
+                account_id=_ACCOUNT_DB_ID,
+                aws_account_id=_AWS_ACCOUNT_ID,
+                resource_id="my-bucket",
+                region="us-east-1",
+                status="available",
+                metadata={},
+            )
+            is None
+        )
 
     def test_insufficient_data_when_collection_failed(self):
         rule = S3LifecycleRule()

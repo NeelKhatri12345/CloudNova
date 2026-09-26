@@ -1,6 +1,7 @@
 """
 Repository layer exports.
 """
+
 from app.repositories.aws_account_repository import AWSAccountRepository
 from app.repositories.cost_record_repository import CostRecordRepository
 from app.repositories.inventory_repository import CloudResourceRepository
@@ -18,4 +19,3 @@ __all__ = [
     "ApprovalRequestRepository",
     "AuditLogRepository",
 ]
-

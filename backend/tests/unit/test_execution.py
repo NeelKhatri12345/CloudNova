@@ -21,17 +21,16 @@ Coverage:
     - disabled ENABLE_AWS_MUTATIONS flag prevents mutation and falls back to dry-run
     - EBS snapshot failure blocks DeleteVolume
     - S3 lifecycle configuration merging with and without existing configuration
-    - AWS error handling (AccessDenied, ResourceNotFound, InvalidState, throttling, unexpected exceptions)
+    - AWS error handling (AccessDenied, ResourceNotFound, throttling, etc.)
     - timeout limits (asyncio.TimeoutError)
-    - verification of dry-run and ENABLE_AWS_MUTATIONS safety gates (proving either alone prevents mutation)
+    - dry-run and ENABLE_AWS_MUTATIONS safety gates (either alone prevents mutation)
     - concurrent and duplicate execution protection using DB-backed row locks (get_by_id_locked)
     - completeness of logged audit details (actor, statuses, modes, success/failure, timestamp)
     - verification that no credentials/secrets/ARNs are persisted in details.
 """
+
 import asyncio
 import importlib
-import sys
-from datetime import datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -59,6 +58,7 @@ from app.services.execution.validation import ExecutionValidationService, Valida
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_request(**kwargs):
     """Build a MagicMock ApprovalRequest with sensible defaults."""
@@ -89,7 +89,10 @@ def mock_validation():
     """Mock pre-execution validation to succeed so existing executor
     and dispatcher tests continue to pass without verbose mock DB setups.
     """
-    with patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock) as m:
+    with patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    ) as m:
         m.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
         yield m
 
@@ -97,6 +100,7 @@ def mock_validation():
 # ---------------------------------------------------------------------------
 # 1. ExecutionResult schema
 # ---------------------------------------------------------------------------
+
 
 class TestExecutionResult:
     def test_defaults(self):
@@ -140,6 +144,7 @@ class TestExecutionResult:
 # 2. Registry / get_supported_rule_ids
 # ---------------------------------------------------------------------------
 
+
 class TestRegistry:
     def test_all_four_rules_registered(self):
         supported = get_supported_rule_ids()
@@ -165,6 +170,7 @@ class TestRegistry:
 # ---------------------------------------------------------------------------
 # 3. Dry-run results — one per supported rule
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.usefixtures("mock_validation")
 class TestDryRunExecutors:
@@ -246,11 +252,17 @@ class TestDryRunExecutors:
 # 4. Unsupported rule → failed result (no exception raised)
 # ---------------------------------------------------------------------------
 
+
 class TestUnsupportedRule:
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
     async def test_unsupported_rule_returns_failed_result(self, mock_val, mock_session):
-        mock_val.return_value = ValidationResult(valid=False, reason="Unsupported rule_id: 'rds_idle_instance'")
+        mock_val.return_value = ValidationResult(
+            valid=False, reason="Unsupported rule_id: 'rds_idle_instance'"
+        )
 
         req = _make_request(rule_id="rds_idle_instance")
         svc = ExecutionService(mock_session, dry_run=True)
@@ -266,6 +278,7 @@ class TestUnsupportedRule:
 # ---------------------------------------------------------------------------
 # 5. Missing resource_id → failed result (no exception raised)
 # ---------------------------------------------------------------------------
+
 
 class TestMissingResourceId:
     @pytest.mark.asyncio
@@ -290,6 +303,7 @@ class TestMissingResourceId:
 # 6. Executor raises unexpectedly → failure captured, not propagated
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.usefixtures("mock_validation")
 class TestExecutorRaisesUnexpectedly:
     @pytest.mark.asyncio
@@ -310,6 +324,7 @@ class TestExecutorRaisesUnexpectedly:
 # ---------------------------------------------------------------------------
 # 7. Static check: no AWS API client is imported by any executor module
 # ---------------------------------------------------------------------------
+
 
 class TestNoAWSMutationImports:
     _EXECUTOR_MODULES = [
@@ -341,6 +356,7 @@ class TestNoAWSMutationImports:
 # ---------------------------------------------------------------------------
 # 8. Full approval → executing → executed/failed flow
 # ---------------------------------------------------------------------------
+
 
 class TestApprovalToExecutedFlow:
     @pytest.mark.asyncio
@@ -381,7 +397,9 @@ class TestApprovalToExecutedFlow:
 
         with (
             patch("app.services.approval_service.AsyncSessionLocal") as mock_ctx,
-            patch("app.services.approval_service.ApprovalRequestRepository", return_value=mock_repo),
+            patch(
+                "app.services.approval_service.ApprovalRequestRepository", return_value=mock_repo
+            ),
             patch("app.services.approval_service.AuditService", return_value=mock_audit),
         ):
             mock_ctx.return_value.__aenter__ = AsyncMock(return_value=mock_session)
@@ -442,7 +460,9 @@ class TestApprovalToExecutedFlow:
 
         with (
             patch("app.services.approval_service.AsyncSessionLocal") as mock_ctx,
-            patch("app.services.approval_service.ApprovalRequestRepository", return_value=mock_repo),
+            patch(
+                "app.services.approval_service.ApprovalRequestRepository", return_value=mock_repo
+            ),
             patch("app.services.approval_service.AuditService", return_value=mock_audit),
         ):
             mock_ctx.return_value.__aenter__ = AsyncMock(return_value=mock_session)
@@ -465,11 +485,14 @@ class TestApprovalToExecutedFlow:
 # 9. Pre-execution Validation Service tests
 # ---------------------------------------------------------------------------
 
+
 class TestExecutionValidation:
     @pytest.mark.asyncio
     @patch("app.services.execution.validation.ExecutionValidationService.validate")
     async def test_validation_failure_prevents_executor(self, mock_val, mock_session):
-        mock_val.return_value = ValidationResult(valid=False, reason="Resource state changed to terminated")
+        mock_val.return_value = ValidationResult(
+            valid=False, reason="Resource state changed to terminated"
+        )
 
         req = _make_request(rule_id="ec2_idle_underutilized")
         svc = ExecutionService(mock_session, dry_run=True)
@@ -676,6 +699,7 @@ class TestExecutionValidation:
 # 10. Phase 3 Step 3 Live Execution & Mutations
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.usefixtures("mock_validation")
 class TestLiveExecutionMutations:
     @pytest.fixture(autouse=True)
@@ -698,7 +722,9 @@ class TestLiveExecutionMutations:
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    async def test_disabled_flag_prevents_mutation(self, mock_get_client, mock_get_settings, mock_session):
+    async def test_disabled_flag_prevents_mutation(
+        self, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = False
         mock_get_settings.return_value = mock_settings
@@ -747,14 +773,16 @@ class TestLiveExecutionMutations:
         assert result.action == "ec2:StopInstances"
         assert result.details["current_state"] == "stopping"
         assert result.details["request_id"] == "req-id-stop"
-        
+
         mock_get_client.assert_called_once_with(mock_session, req, "ec2")
         mock_ec2.stop_instances.assert_called_once_with(InstanceIds=["i-123"])
 
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ebs_unattached.get_settings")
     @patch("app.services.execution.executors.ebs_unattached.get_aws_client", new_callable=AsyncMock)
-    async def test_live_ebs_snapshot_then_delete_success(self, mock_get_client, mock_get_settings, mock_session):
+    async def test_live_ebs_snapshot_then_delete_success(
+        self, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
         mock_get_settings.return_value = mock_settings
@@ -794,7 +822,9 @@ class TestLiveExecutionMutations:
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ebs_unattached.get_settings")
     @patch("app.services.execution.executors.ebs_unattached.get_aws_client", new_callable=AsyncMock)
-    async def test_live_ebs_snapshot_failure_prevents_delete(self, mock_get_client, mock_get_settings, mock_session):
+    async def test_live_ebs_snapshot_failure_prevents_delete(
+        self, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
         mock_get_settings.return_value = mock_settings
@@ -847,13 +877,15 @@ class TestLiveExecutionMutations:
         assert result.dry_run is False
         assert result.details["target_volume_type"] == "gp3"
         assert result.details["modification_state"] == "modifying"
-        
+
         mock_ec2.modify_volume.assert_called_once_with(VolumeId="vol-555", VolumeType="gp3")
 
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.s3_lifecycle.get_settings")
     @patch("app.services.execution.executors.s3_lifecycle.get_aws_client", new_callable=AsyncMock)
-    async def test_live_s3_lifecycle_with_existing_rules(self, mock_get_client, mock_get_settings, mock_session):
+    async def test_live_s3_lifecycle_with_existing_rules(
+        self, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
         mock_get_settings.return_value = mock_settings
@@ -890,15 +922,22 @@ class TestLiveExecutionMutations:
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.s3_lifecycle.get_settings")
     @patch("app.services.execution.executors.s3_lifecycle.get_aws_client", new_callable=AsyncMock)
-    async def test_live_s3_lifecycle_no_existing_rules(self, mock_get_client, mock_get_settings, mock_session):
+    async def test_live_s3_lifecycle_no_existing_rules(
+        self, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
         mock_get_settings.return_value = mock_settings
 
         mock_s3 = MagicMock()
         mock_s3.get_bucket_lifecycle_configuration.side_effect = ClientError(
-            {"Error": {"Code": "NoSuchLifecycleConfiguration", "Message": "NoSuchLifecycleConfiguration"}},
-            "GetBucketLifecycleConfiguration"
+            {
+                "Error": {
+                    "Code": "NoSuchLifecycleConfiguration",
+                    "Message": "NoSuchLifecycleConfiguration",
+                }
+            },
+            "GetBucketLifecycleConfiguration",
         )
         mock_s3.put_bucket_lifecycle_configuration.return_value = {
             "ResponseMetadata": {"RequestId": "req-s3-put-2"}
@@ -920,7 +959,9 @@ class TestLiveExecutionMutations:
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    async def test_aws_access_denied_exception_propagation(self, mock_get_client, mock_get_settings, mock_session):
+    async def test_aws_access_denied_exception_propagation(
+        self, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
         mock_get_settings.return_value = mock_settings
@@ -928,7 +969,7 @@ class TestLiveExecutionMutations:
         mock_ec2 = MagicMock()
         mock_ec2.stop_instances.side_effect = ClientError(
             {"Error": {"Code": "AccessDenied", "Message": "Access denied stopped instances"}},
-            "StopInstances"
+            "StopInstances",
         )
         mock_get_client.return_value = mock_ec2
 
@@ -954,7 +995,7 @@ class TestLiveExecutionMutations:
                 "aws_secret_access_key": "SECRET",
                 "aws_session_token": "TOKEN",
                 "request_id": "req-1",
-            }
+            },
         )
         d = res.to_dict()
         assert "request_id" in d["details"]
@@ -964,10 +1005,17 @@ class TestLiveExecutionMutations:
 # 11. Phase 3 Step 4 Production Execution Safety & Normalization & Idempotency
 # ---------------------------------------------------------------------------
 
+
 class TestSafetyIdempotencyAndNormalization:
     def test_scrub_sensitive_data(self):
-        assert scrub_sensitive_data("Failed with key AKIA1234567890123456") == "Failed with key AKIA************"
-        assert scrub_sensitive_data("role arn:aws:iam::123456789012:role/CloudNovaRole") == "role arn:aws:iam::************:role/CloudNovaRole"
+        assert (
+            scrub_sensitive_data("Failed with key AKIA1234567890123456")
+            == "Failed with key AKIA************"
+        )
+        assert (
+            scrub_sensitive_data("role arn:aws:iam::123456789012:role/CloudNovaRole")
+            == "role arn:aws:iam::************:role/CloudNovaRole"
+        )
         mix = "AccessDenied: arn:aws:iam::555555555555:role/A and key AKIA9999999999999999"
         scrubbed = scrub_sensitive_data(mix)
         assert "555555555555" not in scrubbed
@@ -976,41 +1024,60 @@ class TestSafetyIdempotencyAndNormalization:
 
     def test_normalize_aws_errors(self):
         ce = ClientError(
-            {"Error": {"Code": "AccessDenied", "Message": "IAM role is unauthorized to perform action"}},
-            "StopInstances"
+            {
+                "Error": {
+                    "Code": "AccessDenied",
+                    "Message": "IAM role is unauthorized to perform action",
+                }
+            },
+            "StopInstances",
         )
         norm = normalize_aws_error(ce)
         assert norm["error_code"] == "AccessDenied"
         assert "IAM role" in norm["error_message"]
 
         ce_nf = ClientError(
-            {"Error": {"Code": "InvalidInstanceID.NotFound", "Message": "The instance i-123 does not exist"}},
-            "StopInstances"
+            {
+                "Error": {
+                    "Code": "InvalidInstanceID.NotFound",
+                    "Message": "The instance i-123 does not exist",
+                }
+            },
+            "StopInstances",
         )
         norm_nf = normalize_aws_error(ce_nf)
         assert norm_nf["error_code"] == "ResourceNotFound"
 
         ce_state = ClientError(
-            {"Error": {"Code": "IncorrectInstanceState", "Message": "Instance is in incorrect state"}},
-            "StopInstances"
+            {
+                "Error": {
+                    "Code": "IncorrectInstanceState",
+                    "Message": "Instance is in incorrect state",
+                }
+            },
+            "StopInstances",
         )
         norm_state = normalize_aws_error(ce_state)
         assert norm_state["error_code"] == "InvalidState"
 
         ce_throttle = ClientError(
-            {"Error": {"Code": "RequestLimitExceeded", "Message": "Rate exceeded"}},
-            "StopInstances"
+            {"Error": {"Code": "RequestLimitExceeded", "Message": "Rate exceeded"}}, "StopInstances"
         )
         norm_throttle = normalize_aws_error(ce_throttle)
         assert norm_throttle["error_code"] == "Throttling"
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
-    async def test_idempotent_already_completed_ec2_short_circuits_and_succeeds(self, mock_val, mock_session):
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
+    async def test_idempotent_already_completed_ec2_short_circuits_and_succeeds(
+        self, mock_val, mock_session
+    ):
         mock_val.return_value = ValidationResult(
             valid=True,
             reason="EC2 instance is already in state 'stopped'",
-            details={"already_completed": True, "current_status": "stopped"}
+            details={"already_completed": True, "current_status": "stopped"},
         )
 
         req = _make_request(rule_id="ec2_idle_underutilized")
@@ -1028,12 +1095,17 @@ class TestSafetyIdempotencyAndNormalization:
         executor_mock.execute.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
-    async def test_idempotent_already_completed_ebs_unattached_short_circuits_and_succeeds(self, mock_val, mock_session):
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
+    async def test_idempotent_already_completed_ebs_unattached_short_circuits_and_succeeds(
+        self, mock_val, mock_session
+    ):
         mock_val.return_value = ValidationResult(
             valid=True,
             reason="EBS volume is already deleted or not found in inventory",
-            details={"already_completed": True}
+            details={"already_completed": True},
         )
 
         req = _make_request(rule_id="ebs_unattached", resource_id="vol-111")
@@ -1049,12 +1121,17 @@ class TestSafetyIdempotencyAndNormalization:
         executor_mock.execute.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
-    async def test_idempotent_already_completed_ebs_gp2_gp3_short_circuits_and_succeeds(self, mock_val, mock_session):
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
+    async def test_idempotent_already_completed_ebs_gp2_gp3_short_circuits_and_succeeds(
+        self, mock_val, mock_session
+    ):
         mock_val.return_value = ValidationResult(
             valid=True,
             reason="EBS volume is already type 'gp3'",
-            details={"already_completed": True, "volume_type": "gp3"}
+            details={"already_completed": True, "volume_type": "gp3"},
         )
 
         req = _make_request(rule_id="ebs_gp2_to_gp3", resource_id="vol-222")
@@ -1070,12 +1147,20 @@ class TestSafetyIdempotencyAndNormalization:
         executor_mock.execute.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
-    async def test_idempotent_already_completed_s3_lifecycle_short_circuits_and_succeeds(self, mock_val, mock_session):
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
+    async def test_idempotent_already_completed_s3_lifecycle_short_circuits_and_succeeds(
+        self, mock_val, mock_session
+    ):
         mock_val.return_value = ValidationResult(
             valid=True,
-            reason="S3 lifecycle configuration already has the cloudnova-auto-transition rule applied",
-            details={"already_completed": True}
+            reason=(
+                "S3 lifecycle configuration already has the "
+                "cloudnova-auto-transition rule applied"
+            ),
+            details={"already_completed": True},
         )
 
         req = _make_request(rule_id="s3_lifecycle_opportunity", resource_id="my-bucket")
@@ -1090,7 +1175,10 @@ class TestSafetyIdempotencyAndNormalization:
         executor_mock.execute.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
     async def test_execution_timeout_fails_safely(self, mock_val, mock_session):
         mock_val.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
 
@@ -1099,7 +1187,16 @@ class TestSafetyIdempotencyAndNormalization:
 
         async def slow_execution(*args, **kwargs):
             await asyncio.sleep(100)
-            return ExecutionResult(success=True, dry_run=False, message="Succeeded after sleep", action="ec2", rule_id="ec2", resource_id="res", resource_type="res", region="us")
+            return ExecutionResult(
+                success=True,
+                dry_run=False,
+                message="Succeeded after sleep",
+                action="ec2",
+                rule_id="ec2",
+                resource_id="res",
+                resource_type="res",
+                region="us",
+            )
 
         executor_mock = MagicMock(spec=EC2IdleExecutor)
         executor_mock.execute = AsyncMock(side_effect=slow_execution)
@@ -1124,21 +1221,30 @@ class TestSafetyIdempotencyAndNormalization:
 
         mock_session = MagicMock()
 
-        with patch("app.services.approval_service.AsyncSessionLocal") as mock_ctx, \
-             patch("app.services.approval_service.ApprovalRequestRepository", return_value=mock_repo):
+        with (
+            patch("app.services.approval_service.AsyncSessionLocal") as mock_ctx,
+            patch(
+                "app.services.approval_service.ApprovalRequestRepository", return_value=mock_repo
+            ),
+        ):
             mock_ctx.return_value.__aenter__ = AsyncMock(return_value=mock_session)
             mock_ctx.return_value.__aexit__ = AsyncMock(return_value=False)
-            
+
             await execute_approval_request_background(1)
 
         mock_repo.get_by_id_locked.assert_called_once_with(1)
         mock_repo.update.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    async def test_safety_gate_mutations_and_dry_run_conditions(self, mock_get_client, mock_get_settings, mock_val, mock_session):
+    async def test_safety_gate_mutations_and_dry_run_conditions(
+        self, mock_get_client, mock_get_settings, mock_val, mock_session
+    ):
         mock_val.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
         mock_settings = MagicMock()
         mock_get_settings.return_value = mock_settings
@@ -1152,7 +1258,8 @@ class TestSafetyIdempotencyAndNormalization:
         assert res_a.dry_run is True
         mock_get_client.assert_not_called()
 
-        # Case B: dry_run=False, ENABLE_AWS_MUTATIONS=False -> Must be Dry Run (prevented by config setting)
+        # Case B: dry_run=False, ENABLE_AWS_MUTATIONS=False -> Must be Dry Run (prevented by
+        # config setting)
         mock_get_client.reset_mock()
         mock_settings.ENABLE_AWS_MUTATIONS = False
         svc = ExecutionService(mock_session, dry_run=False)

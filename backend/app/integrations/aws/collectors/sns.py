@@ -5,6 +5,7 @@ list_topics returns only ARNs; get_topic_attributes provides additional
 details.  Tags require list_tags_for_resource (available since 2017).
 Topics have no "status" per se — if they exist they are active.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -24,9 +25,7 @@ class SNSTopicCollector(BaseCollector):
             client = self._get_client(region_name=region)
             topics = self._paginate(client, "list_topics", "Topics")
 
-            logger.info(
-                "SNS list_topics returned %d topic(s) in %s", len(topics), region
-            )
+            logger.info("SNS list_topics returned %d topic(s) in %s", len(topics), region)
 
             for topic in topics:
                 arn = topic.get("TopicArn", "")
@@ -50,7 +49,8 @@ class SNSTopicCollector(BaseCollector):
                             "subscriptions_confirmed": attrs.get("SubscriptionsConfirmed"),
                             "subscriptions_pending": attrs.get("SubscriptionsPending"),
                             "fifo_topic": attrs.get("FifoTopic") == "true",
-                            "content_deduplication": attrs.get("ContentBasedDeduplication") == "true",
+                            "content_deduplication": attrs.get("ContentBasedDeduplication")
+                            == "true",
                         },
                     )
                 )

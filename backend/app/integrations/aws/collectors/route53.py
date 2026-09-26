@@ -4,6 +4,7 @@ Route 53 Hosted Zone collector (global service).
 Route 53 is global — hosted zones are account-wide, not regional.
 This collector is registered as a GLOBAL_COLLECTOR and runs once per sync.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -27,9 +28,7 @@ class Route53Collector(BaseCollector):
             client = self._get_client(region_name="us-east-1")
             zones = self._paginate(client, "list_hosted_zones", "HostedZones")
 
-            logger.info(
-                "Route53 list_hosted_zones returned %d zone(s)", len(zones)
-            )
+            logger.info("Route53 list_hosted_zones returned %d zone(s)", len(zones))
 
             for zone in zones:
                 zone_id_raw = zone.get("Id", "")
@@ -62,9 +61,7 @@ class Route53Collector(BaseCollector):
     @staticmethod
     def _get_zone_tags(client, zone_id: str) -> dict:
         try:
-            resp = client.list_tags_for_resource(
-                ResourceType="hostedzone", ResourceId=zone_id
-            )
+            resp = client.list_tags_for_resource(ResourceType="hostedzone", ResourceId=zone_id)
             tag_list = resp.get("ResourceTagSet", {}).get("Tags", [])
             return {t["Key"]: t["Value"] for t in tag_list}
         except Exception:

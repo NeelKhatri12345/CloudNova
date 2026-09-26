@@ -4,6 +4,7 @@ CloudWatch Log Groups collector.
 Collects log group metadata including retention policy and stored bytes via
 logs:DescribeLogGroups.
 """
+
 from __future__ import annotations
 
 from typing import List
@@ -39,8 +40,10 @@ class CloudWatchLogGroupCollector(BaseCollector):
             for group in groups:
                 group_name = group.get("logGroupName", "")
                 stored_bytes = group.get("storedBytes", 0) or 0
-                stored_gb = stored_bytes / (1024 ** 3)
-                estimated_monthly_cost = round(stored_gb * _CW_LOGS_STORAGE_COST_PER_GB_PER_MONTH, 4)
+                stored_gb = stored_bytes / (1024**3)
+                estimated_monthly_cost = round(
+                    stored_gb * _CW_LOGS_STORAGE_COST_PER_GB_PER_MONTH, 4
+                )
 
                 # Fetch tags via logs:ListTagsLogGroup.  Failures (AccessDenied, etc.)
                 # are caught so the log group record is still persisted with empty tags.

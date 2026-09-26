@@ -4,6 +4,7 @@ Post-execution verification — confirm AWS resources reached intended final sta
 Verification runs after a successful live mutation. It uses read-only AWS APIs
 with bounded polling and never issues further mutations.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -487,9 +488,7 @@ class ExecutionVerificationService:
             (r for r in rules if r.get("ID") == CLOUDNOVA_LIFECYCLE_RULE_ID),
             None,
         )
-        other_rule_ids = [
-            r.get("ID") for r in rules if r.get("ID") != CLOUDNOVA_LIFECYCLE_RULE_ID
-        ]
+        other_rule_ids = [r.get("ID") for r in rules if r.get("ID") != CLOUDNOVA_LIFECYCLE_RULE_ID]
 
         if cloudnova_rule is None:
             return VerificationResult(

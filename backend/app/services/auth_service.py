@@ -1,6 +1,7 @@
 """
 Authentication service (credentials and token issuance).
 """
+
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -8,6 +8,7 @@ Verifies:
 4. Rule-specific state validation (e.g. EC2 must be running, EBS must be gp2).
 5. Defines expected IAM permissions for mutations.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
@@ -24,8 +25,12 @@ class ValidationResult(BaseModel):
     """Normalized result of the pre-execution validation checks."""
 
     valid: bool = Field(description="True if all validation checks passed.")
-    reason: Optional[str] = Field(default=None, description="Clear description of the failure reason if valid=False.")
-    details: Dict[str, Any] = Field(default_factory=dict, description="Additional context, including required IAM permissions.")
+    reason: Optional[str] = Field(
+        default=None, description="Clear description of the failure reason if valid=False."
+    )
+    details: Dict[str, Any] = Field(
+        default_factory=dict, description="Additional context, including required IAM permissions."
+    )
 
 
 # Mapping of rules to their required AWS mutation permissions
@@ -131,7 +136,10 @@ class ExecutionValidationService:
         if resource.region != request.region:
             return ValidationResult(
                 valid=False,
-                reason=f"Region mismatch: request specified '{request.region}' but resource is in '{resource.region}'",
+                reason=(
+                    f"Region mismatch: request specified '{request.region}' "
+                    f"but resource is in '{resource.region}'"
+                ),
                 details={
                     "request_region": request.region,
                     "resource_region": resource.region,
@@ -142,7 +150,11 @@ class ExecutionValidationService:
         if resource.resource_type != request.resource_type:
             return ValidationResult(
                 valid=False,
-                reason=f"Resource type mismatch: request specified '{request.resource_type}' but resource is '{resource.resource_type}'",
+                reason=(
+                    f"Resource type mismatch: request specified "
+                    f"'{request.resource_type}' but resource is "
+                    f"'{resource.resource_type}'"
+                ),
                 details={
                     "request_resource_type": request.resource_type,
                     "resource_resource_type": resource.resource_type,
@@ -168,7 +180,10 @@ class ExecutionValidationService:
             if status != "running":
                 return ValidationResult(
                     valid=False,
-                    reason=f"Resource is not in expected state 'running' (current status: '{resource.status}')",
+                    reason=(
+                        f"Resource is not in expected state 'running' "
+                        f"(current status: '{resource.status}')"
+                    ),
                     details={
                         "current_status": resource.status,
                         "expected_status": "running",
@@ -187,7 +202,10 @@ class ExecutionValidationService:
             if not is_unattached:
                 return ValidationResult(
                     valid=False,
-                    reason=f"Resource is not unattached (status: '{resource.status}', attached_to: {attached_to})",
+                    reason=(
+                        f"Resource is not unattached (status: '{resource.status}', "
+                        f"attached_to: {attached_to})"
+                    ),
                     details={
                         "current_status": resource.status,
                         "attached_to": attached_to,
@@ -210,7 +228,10 @@ class ExecutionValidationService:
             if volume_type != "gp2":
                 return ValidationResult(
                     valid=False,
-                    reason=f"Resource volume type is not 'gp2' (current volume type: '{metadata.get('volume_type')}')",
+                    reason=(
+                        "Resource volume type is not 'gp2' "
+                        f"(current volume type: '{metadata.get('volume_type')}')"
+                    ),
                     details={
                         "current_volume_type": metadata.get("volume_type"),
                         "required_permissions": permissions,
@@ -226,7 +247,10 @@ class ExecutionValidationService:
             if has_cloudnova:
                 return ValidationResult(
                     valid=True,
-                    reason="S3 lifecycle configuration already has the cloudnova-auto-transition rule applied",
+                    reason=(
+                        "S3 lifecycle configuration already has the "
+                        "cloudnova-auto-transition rule applied"
+                    ),
                     details={
                         "already_completed": True,
                         "required_permissions": permissions,
@@ -239,7 +263,11 @@ class ExecutionValidationService:
                 is_stale = True
             elif rule_count is not None and int(rule_count) > 0:
                 is_stale = True
-            elif isinstance(lifecycle_status, str) and lifecycle_status.lower() != "none" and lifecycle_status != "":
+            elif (
+                isinstance(lifecycle_status, str)
+                and lifecycle_status.lower() != "none"
+                and lifecycle_status != ""
+            ):
                 is_stale = True
 
             if is_stale:

@@ -1,6 +1,7 @@
 """
 Abstract base collector that every resource collector inherits from.
 """
+
 from abc import ABC, abstractmethod
 from typing import Any, List, Optional
 
@@ -9,7 +10,6 @@ from botocore.exceptions import BotoCoreError, ClientError
 from app.core.logging import get_logger
 from app.integrations.aws.client_factory import AWSClientFactory
 from app.integrations.aws.config import AWSAssumeRoleConfig, AWSSessionConfig
-from app.integrations.aws.exceptions import AWSIntegrationError
 from app.schemas.inventory import InventoryResource, ResourceType
 
 logger = get_logger(__name__)

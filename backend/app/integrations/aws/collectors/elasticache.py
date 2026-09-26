@@ -5,6 +5,7 @@ Discovers ElastiCache replication groups (Redis) and cache clusters (Memcached).
 Replication groups are the modern construct for Redis; individual cache clusters
 are used for Memcached and as the members of replication groups.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -25,9 +26,7 @@ class ElastiCacheClusterCollector(BaseCollector):
 
             # --- Replication Groups (Redis) ---
             try:
-                groups = self._paginate(
-                    client, "describe_replication_groups", "ReplicationGroups"
-                )
+                groups = self._paginate(client, "describe_replication_groups", "ReplicationGroups")
                 for group in groups:
                     group_id = group["ReplicationGroupId"]
                     # Tags require ARN; skip non-fatally if unavailable
@@ -66,15 +65,11 @@ class ElastiCacheClusterCollector(BaseCollector):
                         )
                     )
             except Exception as exc:
-                logger.warning(
-                    "ElastiCache replication groups unavailable in %s: %s", region, exc
-                )
+                logger.warning("ElastiCache replication groups unavailable in %s: %s", region, exc)
 
             # --- Cache Clusters (Memcached and orphaned Redis clusters) ---
             try:
-                clusters = self._paginate(
-                    client, "describe_cache_clusters", "CacheClusters"
-                )
+                clusters = self._paginate(client, "describe_cache_clusters", "CacheClusters")
                 for cluster in clusters:
                     # Skip Redis clusters that belong to a replication group —
                     # they are already represented by the group.
@@ -109,9 +104,7 @@ class ElastiCacheClusterCollector(BaseCollector):
                         )
                     )
             except Exception as exc:
-                logger.warning(
-                    "ElastiCache cache clusters unavailable in %s: %s", region, exc
-                )
+                logger.warning("ElastiCache cache clusters unavailable in %s: %s", region, exc)
 
         except Exception as exc:
             logger.error("ElastiCache collector failed in %s: %s", region, exc)

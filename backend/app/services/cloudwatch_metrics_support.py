@@ -1,9 +1,10 @@
 """
 Shared helpers for CloudWatch metrics API services (EC2, RDS, Aurora).
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type, TypeVar
 
 from fastapi import HTTPException, status
@@ -119,6 +120,7 @@ async def run_cloudwatch_fetch(
     """Run ``fn`` against a CloudWatch fetcher, reusing ``shared_fetcher`` or
     ``session_manager`` when provided to avoid redundant STS ``AssumeRole`` calls.
     """
+
     def _call() -> list:
         fetcher = shared_fetcher or CloudWatchMetricsFetcher(
             role_arn=account.role_arn,

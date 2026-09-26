@@ -1,7 +1,8 @@
 """
 AWS account management service.
 """
-from typing import Dict, List, Optional, Tuple
+
+from typing import List, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
@@ -97,28 +98,27 @@ class AWSAccountService:
     ) -> AWSAccountConnectResponse:
         """
         Connect an AWS account using AssumeRole.
-        
+
         Args:
             user: The user connecting the account
             connection_data: Connection details (role_arn, region)
-            
+
         Returns:
             Connection response with account details
-            
+
         Raises:
             HTTPException: If connection fails or account already exists
         """
         logger.info(
             "Attempting to connect AWS account for user %s with role %s",
             user.id,
-            connection_data.role_arn
+            connection_data.role_arn,
         )
 
         # Validate role ARN format
         if not validate_role_arn(connection_data.role_arn):
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid IAM role ARN format"
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid IAM role ARN format"
             )
 
         try:
@@ -128,10 +128,10 @@ class AWSAccountService:
                 connection_data.role_arn,
                 connection_data.region,
             )
-            
+
             # Step 2: Check for duplicates (active connections only)
             await self._check_duplicate_account(user.id, aws_account_id)
-            
+
             # Step 3: Save or reactivate account in database
             await self._save_or_reactivate_aws_account(
                 user=user,
@@ -140,21 +140,19 @@ class AWSAccountService:
                 role_arn=connection_data.role_arn,
                 region=connection_data.region,
             )
-            
+
             logger.info(
-                "Successfully connected AWS account %s for user %s",
-                aws_account_id,
-                user.id
+                "Successfully connected AWS account %s for user %s", aws_account_id, user.id
             )
-            
+
             return AWSAccountConnectResponse(
                 account_id=aws_account_id,
                 alias=account_alias,
                 region=connection_data.region,
                 status="connected",
-                message="AWS account connected successfully"
+                message="AWS account connected successfully",
             )
-            
+
         except AWSIntegrationError as exc:
             logger.error(
                 "AWS integration error while connecting account: %s",
@@ -163,36 +161,35 @@ class AWSAccountService:
                     "user_id": user.id,
                     "role_arn": connection_data.role_arn,
                     "aws_error_code": exc.aws_error_code,
-                }
+                },
             )
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Failed to assume role: {exc}"
+                status_code=status.HTTP_400_BAD_REQUEST, detail=f"Failed to assume role: {exc}"
             ) from exc
-            
+
         except HTTPException:
             # Re-raise HTTP exceptions as-is
             raise
-            
+
         except Exception as exc:
             logger.error(
                 "Unexpected error connecting AWS account: %s",
                 exc,
-                extra={"user_id": user.id, "role_arn": connection_data.role_arn}
+                extra={"user_id": user.id, "role_arn": connection_data.role_arn},
             )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Internal server error while connecting AWS account"
+                detail="Internal server error while connecting AWS account",
             ) from exc
 
     async def _check_duplicate_account(self, user_id: int, aws_account_id: str) -> None:
         """
         Check if the AWS account is already connected for this user.
-        
+
         Args:
             user_id: User ID
             aws_account_id: AWS account ID to check
-            
+
         Raises:
             HTTPException: If account already exists
         """
@@ -201,16 +198,12 @@ class AWSAccountService:
             user_id=user_id,
             active_only=True,
         )
-        
+
         if existing_account:
-            logger.warning(
-                "AWS account %s already connected for user %s",
-                aws_account_id,
-                user_id
-            )
+            logger.warning("AWS account %s already connected for user %s", aws_account_id, user_id)
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"AWS account {aws_account_id} is already connected"
+                detail=f"AWS account {aws_account_id} is already connected",
             )
 
     async def _save_or_reactivate_aws_account(
@@ -272,17 +265,17 @@ class AWSAccountService:
     ) -> AWSAccount:
         """
         Save AWS account to the database.
-        
+
         Args:
             user: User object
             aws_account_id: AWS account ID
             account_alias: Account alias (if available)
             role_arn: IAM role ARN
             region: Default region
-            
+
         Returns:
             Created account data
-            
+
         Raises:
             HTTPException: If database save fails
         """
@@ -295,37 +288,34 @@ class AWSAccountService:
                 "default_region": region,
                 "is_active": True,
             }
-            
+
             account = await self.aws_accounts_repo.create(account_data)
-            
+
             logger.info(
-                "Saved AWS account to database: account_id=%s, db_id=%s",
-                aws_account_id,
-                account.id
+                "Saved AWS account to database: account_id=%s, db_id=%s", aws_account_id, account.id
             )
-            
+
             return account
-            
+
         except IntegrityError as exc:
             logger.error(
                 "Database integrity error saving AWS account: %s",
                 exc,
-                extra={"user_id": user.id, "aws_account_id": aws_account_id}
+                extra={"user_id": user.id, "aws_account_id": aws_account_id},
             )
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="AWS account already exists"
+                status_code=status.HTTP_409_CONFLICT, detail="AWS account already exists"
             ) from exc
-            
+
         except Exception as exc:
             logger.error(
                 "Database error saving AWS account: %s",
                 exc,
-                extra={"user_id": user.id, "aws_account_id": aws_account_id}
+                extra={"user_id": user.id, "aws_account_id": aws_account_id},
             )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Failed to save AWS account"
+                detail="Failed to save AWS account",
             ) from exc
 
     async def list_aws_accounts(self, user: User) -> List[AWSAccount]:
@@ -342,14 +332,14 @@ class AWSAccountService:
     ) -> bool:
         """
         Disconnect (deactivate) an AWS account.
-        
+
         Args:
             user: User object
             account_id: Database ID of the AWS account
-            
+
         Returns:
             True if successful
-            
+
         Raises:
             HTTPException: If account not found or not owned by user
         """
@@ -364,14 +354,10 @@ class AWSAccountService:
             )
 
         await self.aws_accounts_repo.update(account.id, {"is_active": False})
-        
+
         # Clear any cached sessions for this account
         self.session_manager.clear_cached_sessions(role_arn=account.role_arn)
-        
-        logger.info(
-            "Disconnected AWS account %s for user %s",
-            account.aws_account_id,
-            user.id
-        )
-        
+
+        logger.info("Disconnected AWS account %s for user %s", account.aws_account_id, user.id)
+
         return True

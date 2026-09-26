@@ -1,6 +1,7 @@
 """
 AWS IAM service integration.
 """
+
 from typing import Dict, List, Optional
 
 from app.integrations.aws.services.base import BaseAWSService
@@ -12,13 +13,14 @@ class IAMService(BaseAWSService):
     def list_account_aliases(self) -> List[str]:
         """
         List account aliases.
-        
+
         Returns:
             List of account aliases (usually 0 or 1 alias)
-            
+
         Raises:
             AWSIntegrationError: If the operation fails
         """
+
         def _operation():
             client = self._get_client("iam")
             response = client.list_account_aliases()
@@ -34,13 +36,14 @@ class IAMService(BaseAWSService):
     def get_account_summary(self) -> Dict[str, int]:
         """
         Get account summary with resource counts and quotas.
-        
+
         Returns:
             Dict with account summary information
-            
+
         Raises:
             AWSIntegrationError: If the operation fails
         """
+
         def _operation():
             client = self._get_client("iam")
             response = client.get_account_summary()
@@ -60,34 +63,41 @@ class IAMService(BaseAWSService):
     ) -> List[Dict[str, any]]:
         """
         List IAM users.
-        
+
         Args:
             path_prefix: Optional path prefix to filter users
             max_items: Maximum number of users to return
-            
+
         Returns:
             List of user information dicts
-            
+
         Raises:
             AWSIntegrationError: If the operation fails
         """
+
         def _operation():
             client = self._get_client("iam")
-            
+
             params = {"MaxItems": max_items}
             if path_prefix:
                 params["PathPrefix"] = path_prefix
-            
+
             response = client.list_users(**params)
-            
+
             return [
                 {
                     "username": user.get("UserName", ""),
                     "user_id": user.get("UserId", ""),
                     "arn": user.get("Arn", ""),
-                    "create_date": user.get("CreateDate", "").isoformat() if user.get("CreateDate") else "",
+                    "create_date": (
+                        user.get("CreateDate", "").isoformat() if user.get("CreateDate") else ""
+                    ),
                     "path": user.get("Path", ""),
-                    "password_last_used": user.get("PasswordLastUsed", "").isoformat() if user.get("PasswordLastUsed") else "",
+                    "password_last_used": (
+                        user.get("PasswordLastUsed", "").isoformat()
+                        if user.get("PasswordLastUsed")
+                        else ""
+                    ),
                 }
                 for user in response.get("Users", [])
             ]
@@ -106,32 +116,35 @@ class IAMService(BaseAWSService):
     ) -> List[Dict[str, any]]:
         """
         List IAM roles.
-        
+
         Args:
             path_prefix: Optional path prefix to filter roles
             max_items: Maximum number of roles to return
-            
+
         Returns:
             List of role information dicts
-            
+
         Raises:
             AWSIntegrationError: If the operation fails
         """
+
         def _operation():
             client = self._get_client("iam")
-            
+
             params = {"MaxItems": max_items}
             if path_prefix:
                 params["PathPrefix"] = path_prefix
-            
+
             response = client.list_roles(**params)
-            
+
             return [
                 {
                     "role_name": role.get("RoleName", ""),
                     "role_id": role.get("RoleId", ""),
                     "arn": role.get("Arn", ""),
-                    "create_date": role.get("CreateDate", "").isoformat() if role.get("CreateDate") else "",
+                    "create_date": (
+                        role.get("CreateDate", "").isoformat() if role.get("CreateDate") else ""
+                    ),
                     "path": role.get("Path", ""),
                     "description": role.get("Description", ""),
                     "max_session_duration": role.get("MaxSessionDuration", 0),

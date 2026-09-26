@@ -1,6 +1,7 @@
 """
 Dashboard schemas — response shape for GET /dashboard.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -28,9 +29,7 @@ class ConnectedAccount(BaseModel):
 
     id: int = Field(description="Database ID of the account.")
     aws_account_id: str = Field(description="12-digit AWS account ID.")
-    account_name: Optional[str] = Field(
-        default=None, description="Account alias / friendly name."
-    )
+    account_name: Optional[str] = Field(default=None, description="Account alias / friendly name.")
     default_region: str
     is_active: bool
 
@@ -50,9 +49,7 @@ class DashboardResponse(BaseModel):
     ``connected_accounts`` but contribute zero to the cost figures.
     """
 
-    generated_at: datetime = Field(
-        description="UTC timestamp when this response was assembled."
-    )
+    generated_at: datetime = Field(description="UTC timestamp when this response was assembled.")
 
     # ── Date window used for cost computations ───────────────────────────
     window_start: date = Field(description="Inclusive start of the analytics window.")
@@ -67,9 +64,7 @@ class DashboardResponse(BaseModel):
     account_count: int = Field(description="Number of connected active accounts.")
 
     # ── Spend totals ─────────────────────────────────────────────────────
-    total_spend: Decimal = Field(
-        description="Total spend across all accounts in the window."
-    )
+    total_spend: Decimal = Field(description="Total spend across all accounts in the window.")
     monthly_spend: List[MonthlySpendPoint] = Field(
         default_factory=list,
         description="Per-calendar-month totals (all accounts combined).",
@@ -93,8 +88,7 @@ class DashboardResponse(BaseModel):
     spend_trend: List[TrendDataPoint] = Field(
         default_factory=list,
         description=(
-            "Daily spend time-series with 7-day rolling average "
-            "(all accounts combined)."
+            "Daily spend time-series with 7-day rolling average " "(all accounts combined)."
         ),
     )
 

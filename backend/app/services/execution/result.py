@@ -6,6 +6,7 @@ This schema is:
   - returned by ExecutionService
   - never tied to a specific executor's internal representation
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -17,9 +18,13 @@ from pydantic import BaseModel, Field
 class ExecutionResult(BaseModel):
     """Normalised result returned by every OptimizationExecutor."""
 
-    success: bool = Field(description="True when the action succeeded (or would succeed in dry-run).")
+    success: bool = Field(
+        description="True when the action succeeded (or would succeed in dry-run)."
+    )
     dry_run: bool = Field(description="True when no real AWS mutation was performed.")
-    action: str = Field(description="Machine-readable name of the action that was (or would be) taken.")
+    action: str = Field(
+        description="Machine-readable name of the action that was (or would be) taken."
+    )
     rule_id: str = Field(description="The rule that triggered the execution.")
     resource_id: str = Field(description="AWS resource identifier targeted by the action.")
     resource_type: str = Field(description="AWS resource type (e.g. 'ebs:volume').")

@@ -5,6 +5,7 @@ Detects PROVISIONED tables where provisioned capacity significantly exceeds
 consumed capacity. Uses inventory metadata (provisioned) and requires
 CloudWatch consumed capacity evidence where available.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -85,8 +86,12 @@ class DynamoDBOverprovisionedRule:
         if not consumed_read_values and not consumed_write_values:
             return None  # Metrics available but no data for DynamoDB capacity
 
-        avg_consumed_read = average_metric(metrics.records, "ConsumedReadCapacityUnits") or Decimal("0")
-        avg_consumed_write = average_metric(metrics.records, "ConsumedWriteCapacityUnits") or Decimal("0")
+        avg_consumed_read = average_metric(metrics.records, "ConsumedReadCapacityUnits") or Decimal(
+            "0"
+        )
+        avg_consumed_write = average_metric(
+            metrics.records, "ConsumedWriteCapacityUnits"
+        ) or Decimal("0")
 
         # Calculate utilization rates
         read_util = (
@@ -129,8 +134,12 @@ class DynamoDBOverprovisionedRule:
                 "provisioned_write_capacity_units": write_capacity,
                 "average_consumed_read_units": str(avg_consumed_read.quantize(Decimal("0.01"))),
                 "average_consumed_write_units": str(avg_consumed_write.quantize(Decimal("0.01"))),
-                "read_utilization_pct": str((read_util * 100).quantize(Decimal("0.1"))) if read_util else None,
-                "write_utilization_pct": str((write_util * 100).quantize(Decimal("0.1"))) if write_util else None,
+                "read_utilization_pct": (
+                    str((read_util * 100).quantize(Decimal("0.1"))) if read_util else None
+                ),
+                "write_utilization_pct": (
+                    str((write_util * 100).quantize(Decimal("0.1"))) if write_util else None
+                ),
                 "utilization_threshold_pct": str(_UTILIZATION_THRESHOLD * 100),
             },
             confidence=FindingConfidence.HIGH,

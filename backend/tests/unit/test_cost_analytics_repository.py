@@ -19,12 +19,13 @@ Run with::
 
     pytest tests/unit/test_cost_analytics_repository.py -v
 """
+
 from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, call
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -184,9 +185,7 @@ class TestTotalCost:
     @pytest.mark.asyncio
     async def test_large_value(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_scalar_result(Decimal("1234567.8901"))
-        )
+        session.execute = AsyncMock(return_value=_scalar_result(Decimal("1234567.8901")))
         result = await repo.total_cost(_ACCOUNT_DB_ID, _START, _END)
         assert result == Decimal("1234567.8901")
 
@@ -223,9 +222,7 @@ class TestDailyTrend:
     @pytest.mark.asyncio
     async def test_returns_daily_trend_row_type(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(date(2026, 7, 1), Decimal("1"))])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(date(2026, 7, 1), Decimal("1"))]))
 
         result = await repo.daily_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -259,9 +256,7 @@ class TestDailyTrend:
     async def test_amount_converted_to_decimal(self):
         """DB may return numeric as int or float; must be cast to Decimal."""
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(date(2026, 7, 1), 42)])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(date(2026, 7, 1), 42)]))
 
         result = await repo.daily_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -281,9 +276,7 @@ class TestDailyTrend:
     async def test_zero_amount_day(self):
         """A day with zero spend is included."""
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(date(2026, 7, 15), Decimal("0"))])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(date(2026, 7, 15), Decimal("0"))]))
 
         result = await repo.daily_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -308,9 +301,7 @@ class TestMonthlyTrend:
     @pytest.mark.asyncio
     async def test_single_month(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(2026, 7, Decimal("500"))])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(2026, 7, Decimal("500"))]))
 
         result = await repo.monthly_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -323,9 +314,7 @@ class TestMonthlyTrend:
     @pytest.mark.asyncio
     async def test_returns_monthly_trend_row_type(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(2026, 7, Decimal("1"))])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(2026, 7, Decimal("1"))]))
 
         result = await repo.monthly_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -344,17 +333,13 @@ class TestMonthlyTrend:
 
         result = await repo.monthly_trend(_ACCOUNT_DB_ID, _START, _END)
 
-        assert [(r.year, r.month) for r in result] == [
-            (2026, 5), (2026, 6), (2026, 7)
-        ]
+        assert [(r.year, r.month) for r in result] == [(2026, 5), (2026, 6), (2026, 7)]
 
     @pytest.mark.asyncio
     async def test_year_month_converted_to_int(self):
         """extract() may return floats (PostgreSQL: 2026.0); must cast to int."""
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(2026.0, 7.0, Decimal("200"))])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(2026.0, 7.0, Decimal("200"))]))
 
         result = await repo.monthly_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -366,9 +351,7 @@ class TestMonthlyTrend:
     @pytest.mark.asyncio
     async def test_label_matches_year_month(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(2026, 9, Decimal("99"))])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(2026, 9, Decimal("99"))]))
 
         result = await repo.monthly_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -386,9 +369,7 @@ class TestMonthlyTrend:
     @pytest.mark.asyncio
     async def test_amount_converted_to_decimal(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([(2026, 7, 1000)])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([(2026, 7, 1000)]))
 
         result = await repo.monthly_trend(_ACCOUNT_DB_ID, _START, _END)
 
@@ -430,10 +411,12 @@ class TestServiceBreakdown:
         """80/20 split is represented correctly."""
         repo, session = _make_repo()
         session.execute = AsyncMock(
-            return_value=_rows_result([
-                ("Amazon EC2", Decimal("80"), Decimal("80.0000")),
-                ("Amazon S3",  Decimal("20"), Decimal("20.0000")),
-            ])
+            return_value=_rows_result(
+                [
+                    ("Amazon EC2", Decimal("80"), Decimal("80.0000")),
+                    ("Amazon S3", Decimal("20"), Decimal("20.0000")),
+                ]
+            )
         )
 
         result = await repo.service_breakdown(_ACCOUNT_DB_ID, _START, _END)
@@ -445,9 +428,7 @@ class TestServiceBreakdown:
     async def test_zero_grand_total_percentage_is_zero(self):
         """When grand total is 0 the DB returns NULL pct; repository maps it to 0."""
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([("Amazon EC2", Decimal("0"), None)])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([("Amazon EC2", Decimal("0"), None)]))
 
         result = await repo.service_breakdown(_ACCOUNT_DB_ID, _START, _END)
 
@@ -457,9 +438,11 @@ class TestServiceBreakdown:
     async def test_percentage_rounded_to_two_decimal_places(self):
         repo, session = _make_repo()
         session.execute = AsyncMock(
-            return_value=_rows_result([
-                ("Amazon EC2", Decimal("33.33"), Decimal("33.333333")),
-            ])
+            return_value=_rows_result(
+                [
+                    ("Amazon EC2", Decimal("33.33"), Decimal("33.333333")),
+                ]
+            )
         )
 
         result = await repo.service_breakdown(_ACCOUNT_DB_ID, _START, _END)
@@ -482,11 +465,13 @@ class TestServiceBreakdown:
         """The DB returns rows ordered DESC; repository preserves that order."""
         repo, session = _make_repo()
         session.execute = AsyncMock(
-            return_value=_rows_result([
-                ("Amazon EC2",     Decimal("900"), Decimal("90")),
-                ("Amazon S3",      Decimal("80"),  Decimal("8")),
-                ("AWS Lambda",     Decimal("20"),  Decimal("2")),
-            ])
+            return_value=_rows_result(
+                [
+                    ("Amazon EC2", Decimal("900"), Decimal("90")),
+                    ("Amazon S3", Decimal("80"), Decimal("8")),
+                    ("AWS Lambda", Decimal("20"), Decimal("2")),
+                ]
+            )
         )
 
         result = await repo.service_breakdown(_ACCOUNT_DB_ID, _START, _END)
@@ -507,9 +492,7 @@ class TestServiceBreakdown:
     @pytest.mark.asyncio
     async def test_amount_converted_to_decimal(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([("Amazon EC2", 42, Decimal("100"))])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([("Amazon EC2", 42, Decimal("100"))]))
 
         result = await repo.service_breakdown(_ACCOUNT_DB_ID, _START, _END)
 
@@ -522,11 +505,13 @@ class TestServiceBreakdown:
         should sum to ~100% when shown for all services."""
         repo, session = _make_repo()
         session.execute = AsyncMock(
-            return_value=_rows_result([
-                ("EC2",    Decimal("60"), Decimal("60")),
-                ("S3",     Decimal("30"), Decimal("30")),
-                ("Lambda", Decimal("10"), Decimal("10")),
-            ])
+            return_value=_rows_result(
+                [
+                    ("EC2", Decimal("60"), Decimal("60")),
+                    ("S3", Decimal("30"), Decimal("30")),
+                    ("Lambda", Decimal("10"), Decimal("10")),
+                ]
+            )
         )
 
         result = await repo.service_breakdown(_ACCOUNT_DB_ID, _START, _END, limit=10)
@@ -591,10 +576,12 @@ class TestRegionBreakdown:
     async def test_two_regions_correct_percentages(self):
         repo, session = _make_repo()
         session.execute = AsyncMock(
-            return_value=_rows_result([
-                ("us-east-1", Decimal("75"), Decimal("75.0000")),
-                ("eu-west-1", Decimal("25"), Decimal("25.0000")),
-            ])
+            return_value=_rows_result(
+                [
+                    ("us-east-1", Decimal("75"), Decimal("75.0000")),
+                    ("eu-west-1", Decimal("25"), Decimal("25.0000")),
+                ]
+            )
         )
 
         result = await repo.region_breakdown(_ACCOUNT_DB_ID, _START, _END)
@@ -605,9 +592,7 @@ class TestRegionBreakdown:
     @pytest.mark.asyncio
     async def test_zero_grand_total_maps_to_zero_pct(self):
         repo, session = _make_repo()
-        session.execute = AsyncMock(
-            return_value=_rows_result([("us-east-1", Decimal("0"), None)])
-        )
+        session.execute = AsyncMock(return_value=_rows_result([("us-east-1", Decimal("0"), None)]))
 
         result = await repo.region_breakdown(_ACCOUNT_DB_ID, _START, _END)
 
@@ -627,10 +612,12 @@ class TestRegionBreakdown:
         """Global services (e.g. Route 53) appear with an empty-string region."""
         repo, session = _make_repo()
         session.execute = AsyncMock(
-            return_value=_rows_result([
-                ("",          Decimal("10"), Decimal("50.0000")),
-                ("us-east-1", Decimal("10"), Decimal("50.0000")),
-            ])
+            return_value=_rows_result(
+                [
+                    ("", Decimal("10"), Decimal("50.0000")),
+                    ("us-east-1", Decimal("10"), Decimal("50.0000")),
+                ]
+            )
         )
 
         result = await repo.region_breakdown(_ACCOUNT_DB_ID, _START, _END)
@@ -642,11 +629,13 @@ class TestRegionBreakdown:
     async def test_ordered_descending_by_amount(self):
         repo, session = _make_repo()
         session.execute = AsyncMock(
-            return_value=_rows_result([
-                ("us-east-1", Decimal("500"), Decimal("50")),
-                ("eu-west-1", Decimal("300"), Decimal("30")),
-                ("ap-south-1", Decimal("200"), Decimal("20")),
-            ])
+            return_value=_rows_result(
+                [
+                    ("us-east-1", Decimal("500"), Decimal("50")),
+                    ("eu-west-1", Decimal("300"), Decimal("30")),
+                    ("ap-south-1", Decimal("200"), Decimal("20")),
+                ]
+            )
         )
 
         result = await repo.region_breakdown(_ACCOUNT_DB_ID, _START, _END)
@@ -705,11 +694,11 @@ class TestIndependentQueries:
         repo, session = _make_repo()
         session.execute = AsyncMock(
             side_effect=[
-                _scalar_result(Decimal("100")),   # total_cost
-                _rows_result([]),                  # daily_trend
-                _rows_result([]),                  # monthly_trend
-                _rows_result([]),                  # service_breakdown
-                _rows_result([]),                  # region_breakdown
+                _scalar_result(Decimal("100")),  # total_cost
+                _rows_result([]),  # daily_trend
+                _rows_result([]),  # monthly_trend
+                _rows_result([]),  # service_breakdown
+                _rows_result([]),  # region_breakdown
             ]
         )
 

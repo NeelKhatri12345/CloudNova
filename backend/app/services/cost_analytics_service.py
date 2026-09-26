@@ -19,13 +19,13 @@ Non-goals
 * No AI / ML inference.
 * No HTTP exposure (that is the API layer's responsibility).
 """
+
 from __future__ import annotations
 
-import calendar
 from collections import deque
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -92,9 +92,7 @@ class CostAnalyticsService:
         # ------------------------------------------------------------------
         # 2. Verify account ownership
         # ------------------------------------------------------------------
-        account = await self.accounts_repo.get_by_id_for_user(
-            request.account_id, user_id
-        )
+        account = await self.accounts_repo.get_by_id_for_user(request.account_id, user_id)
         if account is None or not account.is_active:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -108,7 +106,10 @@ class CostAnalyticsService:
 
         logger.info(
             "[analytics] account=%s window=%s→%s top_n=%d",
-            aws_account_id, start, end, request.top_n,
+            aws_account_id,
+            start,
+            end,
+            request.top_n,
         )
 
         # ------------------------------------------------------------------
@@ -117,9 +118,7 @@ class CostAnalyticsService:
         #    the calls makes the intent clear and allows easy conversion to
         #    asyncio.gather with separate sessions if needed).
         # ------------------------------------------------------------------
-        total_spend = await self.cost_repo.sum_by_account(
-            account_db_id, start, end
-        )
+        total_spend = await self.cost_repo.sum_by_account(account_db_id, start, end)
         raw_daily = await self.cost_repo.daily_totals(account_db_id, start, end)
         raw_monthly = await self.cost_repo.monthly_totals(account_db_id, start, end)
         raw_services = await self.cost_repo.top_services(
@@ -140,8 +139,7 @@ class CostAnalyticsService:
         mom = self._build_month_over_month(raw_monthly)
 
         logger.info(
-            "[analytics] account=%s total=%s daily_pts=%d monthly_pts=%d "
-            "services=%d regions=%d",
+            "[analytics] account=%s total=%s daily_pts=%d monthly_pts=%d " "services=%d regions=%d",
             aws_account_id,
             total_spend,
             len(daily_spend),
@@ -213,9 +211,7 @@ class CostAnalyticsService:
             name = row[0]
             amount = Decimal(str(row[1]))
             pct = (amount / safe_total * _HUNDRED).quantize(Decimal("0.01"))
-            entries.append(
-                RankedEntry(name=name, amount=amount, percentage=pct)
-            )
+            entries.append(RankedEntry(name=name, amount=amount, percentage=pct))
         return entries
 
     @staticmethod
@@ -228,9 +224,7 @@ class CostAnalyticsService:
         most recent day always has a value as long as ≥ 7 data points exist.
         Points before the 7th are emitted with ``rolling_avg_7d=None``.
         """
-        points: List[Tuple[date, Decimal]] = [
-            (row[0], Decimal(str(row[1]))) for row in raw
-        ]
+        points: List[Tuple[date, Decimal]] = [(row[0], Decimal(str(row[1]))) for row in raw]
 
         window: deque[Decimal] = deque(maxlen=_ROLLING_WINDOW)
         trend: List[TrendDataPoint] = []

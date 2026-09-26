@@ -3,6 +3,7 @@ Dashboard API endpoint.
 
 GET /dashboard  — return a cross-account cost dashboard for the authenticated user.
 """
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -30,6 +31,7 @@ async def _get_dashboard_service(
 # GET /dashboard
 # ------------------------------------------------------------------
 
+
 @router.get(
     "",
     response_model=DashboardResponse,
@@ -52,8 +54,7 @@ async def get_dashboard(
             ge=1,
             le=365,
             description=(
-                "Trailing window in days for cost metrics. "
-                "Defaults to 30 (last 30 days)."
+                "Trailing window in days for cost metrics. " "Defaults to 30 (last 30 days)."
             ),
         ),
     ] = 30,

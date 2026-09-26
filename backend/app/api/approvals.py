@@ -5,6 +5,7 @@ Security: every endpoint verifies ownership server-side via ApprovalService.
 The service raises ValueError with descriptive messages; the API layer maps
 these to appropriate HTTP status codes.
 """
+
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status

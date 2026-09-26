@@ -6,9 +6,9 @@ CloudWatch metrics (CPU, JVM, SearchRate) would provide stronger evidence
 but require an additional metrics pass — for now this is an inventory-based
 review recommendation.
 """
+
 from __future__ import annotations
 
-from datetime import date
 from typing import Any, Dict, Optional
 
 from app.schemas.inventory import ResourceType

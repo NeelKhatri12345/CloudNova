@@ -1,6 +1,7 @@
 """
 Cost record repository.
 """
+
 from datetime import date
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
@@ -252,10 +253,7 @@ class CostRecordRepository(AsyncBaseRepository[CostRecord]):
             CostRecord.granularity == granularity,
         )
         result = await self.session.execute(stmt)
-        return {
-            (r.service_name, r.usage_date, r.region): r
-            for r in result.scalars().all()
-        }
+        return {(r.service_name, r.usage_date, r.region): r for r in result.scalars().all()}
 
     async def batch_upsert(
         self,
@@ -291,7 +289,10 @@ class CostRecordRepository(AsyncBaseRepository[CostRecord]):
         end_date = max(dates)
 
         existing_map = await self.load_for_period(
-            account_db_id, start_date, end_date, granularity,
+            account_db_id,
+            start_date,
+            end_date,
+            granularity,
         )
 
         imported = 0
@@ -320,7 +321,10 @@ class CostRecordRepository(AsyncBaseRepository[CostRecord]):
 
         logger.info(
             "batch_upsert account_db_id=%d: imported=%d updated=%d skipped=%d",
-            account_db_id, imported, updated, skipped,
+            account_db_id,
+            imported,
+            updated,
+            skipped,
         )
         return imported, updated, skipped
 

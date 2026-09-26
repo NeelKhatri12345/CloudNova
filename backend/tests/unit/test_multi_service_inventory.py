@@ -9,13 +9,12 @@ ElastiCache, DynamoDB, ECS, EKS, SNS, SQS and networking services are all:
   4. Multiple services in multiple regions are all collected in a single run
   5. A permission error for one collector does NOT block others
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import List
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 from app.integrations.aws.collectors import (
     ALL_COLLECTORS,
@@ -62,6 +61,7 @@ _NOW = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_account(default_region: str = "us-east-1") -> AWSAccount:
     account = MagicMock(spec=AWSAccount)
     account.aws_account_id = _ACCOUNT_ID
@@ -83,32 +83,43 @@ def _make_collector(cls, region: str = "us-east-1"):
 # Registry tests
 # ---------------------------------------------------------------------------
 
+
 class TestCollectorRegistry:
     """The collector registry must include every supported collector."""
 
     EXPECTED_REGIONAL = [
-        EC2Collector, EBSCollector,
-        RDSCollector, RDSClusterCollector, ElastiCacheClusterCollector, DynamoDBCollector,
-        LambdaCollector, ECSClusterCollector, ECSServiceCollector, EKSClusterCollector,
-        SNSTopicCollector, SQSQueueCollector,
-        VPCCollector, SubnetCollector, SecurityGroupCollector,
-        ElasticIPCollector, NatGatewayCollector, LoadBalancerCollector,
-        SecretsManagerCollector, ACMCollector, KMSCollector,
+        EC2Collector,
+        EBSCollector,
+        RDSCollector,
+        RDSClusterCollector,
+        ElastiCacheClusterCollector,
+        DynamoDBCollector,
+        LambdaCollector,
+        ECSClusterCollector,
+        ECSServiceCollector,
+        EKSClusterCollector,
+        SNSTopicCollector,
+        SQSQueueCollector,
+        VPCCollector,
+        SubnetCollector,
+        SecurityGroupCollector,
+        ElasticIPCollector,
+        NatGatewayCollector,
+        LoadBalancerCollector,
+        SecretsManagerCollector,
+        ACMCollector,
+        KMSCollector,
     ]
 
     EXPECTED_GLOBAL = [S3Collector, CloudFrontCollector, Route53Collector]
 
     def test_all_regional_collectors_registered(self):
         for cls in self.EXPECTED_REGIONAL:
-            assert cls in REGIONAL_COLLECTORS, (
-                f"{cls.__name__} missing from REGIONAL_COLLECTORS"
-            )
+            assert cls in REGIONAL_COLLECTORS, f"{cls.__name__} missing from REGIONAL_COLLECTORS"
 
     def test_all_global_collectors_registered(self):
         for cls in self.EXPECTED_GLOBAL:
-            assert cls in GLOBAL_COLLECTORS, (
-                f"{cls.__name__} missing from GLOBAL_COLLECTORS"
-            )
+            assert cls in GLOBAL_COLLECTORS, f"{cls.__name__} missing from GLOBAL_COLLECTORS"
 
     def test_all_collectors_combined(self):
         for cls in self.EXPECTED_REGIONAL + self.EXPECTED_GLOBAL:
@@ -116,23 +127,24 @@ class TestCollectorRegistry:
 
     def test_global_collectors_not_in_regional(self):
         for cls in GLOBAL_COLLECTORS:
-            assert cls not in REGIONAL_COLLECTORS, (
-                f"{cls.__name__} must not appear in both GLOBAL and REGIONAL"
-            )
+            assert (
+                cls not in REGIONAL_COLLECTORS
+            ), f"{cls.__name__} must not appear in both GLOBAL and REGIONAL"
 
     def test_resource_types_are_unique(self):
         seen = {}
         for cls in ALL_COLLECTORS:
             rt = cls.resource_type
-            assert rt not in seen, (
-                f"Duplicate resource_type {rt}: {seen[rt].__name__} and {cls.__name__}"
-            )
+            assert (
+                rt not in seen
+            ), f"Duplicate resource_type {rt}: {seen[rt].__name__} and {cls.__name__}"
             seen[rt] = cls
 
 
 # ---------------------------------------------------------------------------
 # Individual collector unit tests
 # ---------------------------------------------------------------------------
+
 
 class TestEC2Collector:
     def test_collects_instance(self):
@@ -308,9 +320,7 @@ class TestS3Collector:
             "Buckets": [{"Name": "my-bucket", "CreationDate": _NOW}]
         }
         mock_client.get_bucket_location.return_value = {"LocationConstraint": "us-west-2"}
-        mock_client.get_bucket_tagging.return_value = {
-            "TagSet": [{"Key": "env", "Value": "prod"}]
-        }
+        mock_client.get_bucket_tagging.return_value = {"TagSet": [{"Key": "env", "Value": "prod"}]}
         mock_client.get_bucket_lifecycle_configuration.return_value = {
             "Rules": [{"ID": "expire", "Status": "Enabled"}]
         }
@@ -333,7 +343,6 @@ class TestElastiCacheCollector:
     def test_collects_redis_replication_group(self):
         collector = _make_collector(ElastiCacheClusterCollector)
         mock_client = MagicMock()
-        mock_paginator = MagicMock()
 
         def get_paginator(method):
             pg = MagicMock()
@@ -348,7 +357,9 @@ class TestElastiCacheCollector:
                                 "MemberClusters": ["redis-1-001"],
                                 "AutomaticFailover": "enabled",
                                 "MultiAZ": "enabled",
-                                "NodeGroups": [{"PrimaryEndpoint": {"Address": "redis-1.cache.amazonaws.com"}}],
+                                "NodeGroups": [
+                                    {"PrimaryEndpoint": {"Address": "redis-1.cache.amazonaws.com"}}
+                                ],
                             }
                         ]
                     }
@@ -526,6 +537,7 @@ class TestSQSCollector:
 # Multi-service, multi-region integration regression
 # ---------------------------------------------------------------------------
 
+
 class TestMultiServiceMultiRegionDiscovery:
     """
     Prove that a single collect_account_inventory run discovers resources from
@@ -534,19 +546,38 @@ class TestMultiServiceMultiRegionDiscovery:
 
     # All collector classes for bulk patching
     _ALL_CLASSES = [
-        EC2Collector, EBSCollector,
-        RDSCollector, RDSClusterCollector, ElastiCacheClusterCollector, DynamoDBCollector,
-        LambdaCollector, ECSClusterCollector, ECSServiceCollector, EKSClusterCollector,
-        SNSTopicCollector, SQSQueueCollector,
-        VPCCollector, SubnetCollector, SecurityGroupCollector,
-        ElasticIPCollector, NatGatewayCollector, LoadBalancerCollector,
-        S3Collector, CloudFrontCollector, Route53Collector,
-        SecretsManagerCollector, ACMCollector, KMSCollector,
+        EC2Collector,
+        EBSCollector,
+        RDSCollector,
+        RDSClusterCollector,
+        ElastiCacheClusterCollector,
+        DynamoDBCollector,
+        LambdaCollector,
+        ECSClusterCollector,
+        ECSServiceCollector,
+        EKSClusterCollector,
+        SNSTopicCollector,
+        SQSQueueCollector,
+        VPCCollector,
+        SubnetCollector,
+        SecurityGroupCollector,
+        ElasticIPCollector,
+        NatGatewayCollector,
+        LoadBalancerCollector,
+        S3Collector,
+        CloudFrontCollector,
+        Route53Collector,
+        SecretsManagerCollector,
+        ACMCollector,
+        KMSCollector,
     ]
 
     def _apply_patches(self, overrides: dict):
         """Start patches for all collectors; overrides dict maps class → impl."""
-        _empty = lambda self, region: []
+
+        def _empty(self, region):
+            return []
+
         patches = []
         for cls in self._ALL_CLASSES:
             impl = overrides.get(cls, _empty)
@@ -561,49 +592,73 @@ class TestMultiServiceMultiRegionDiscovery:
 
         def ec2_impl(self, region):
             if region == "us-east-1":
-                return [InventoryResource(
-                    resource_id="i-ec2", resource_type=ResourceType.EC2_INSTANCE,
-                    region="us-east-1", status="running",
-                )]
+                return [
+                    InventoryResource(
+                        resource_id="i-ec2",
+                        resource_type=ResourceType.EC2_INSTANCE,
+                        region="us-east-1",
+                        status="running",
+                    )
+                ]
             return []
 
         def ebs_impl(self, region):
             if region == "us-east-1":
-                return [InventoryResource(
-                    resource_id="vol-ebs", resource_type=ResourceType.EBS_VOLUME,
-                    region="us-east-1", status="in-use",
-                )]
+                return [
+                    InventoryResource(
+                        resource_id="vol-ebs",
+                        resource_type=ResourceType.EBS_VOLUME,
+                        region="us-east-1",
+                        status="in-use",
+                    )
+                ]
             return []
 
         def rds_impl(self, region):
             if region == "us-east-1":
-                return [InventoryResource(
-                    resource_id="rds-db", resource_type=ResourceType.RDS_INSTANCE,
-                    region="us-east-1", status="available",
-                )]
+                return [
+                    InventoryResource(
+                        resource_id="rds-db",
+                        resource_type=ResourceType.RDS_INSTANCE,
+                        region="us-east-1",
+                        status="available",
+                    )
+                ]
             return []
 
         def rds_cluster_impl(self, region):
             if region == "us-east-1":
-                return [InventoryResource(
-                    resource_id="aurora-cluster", resource_type=ResourceType.RDS_CLUSTER,
-                    region="us-east-1", status="available",
-                )]
+                return [
+                    InventoryResource(
+                        resource_id="aurora-cluster",
+                        resource_type=ResourceType.RDS_CLUSTER,
+                        region="us-east-1",
+                        status="available",
+                    )
+                ]
             return []
 
         def lambda_impl(self, region):
             if region == "ap-south-1":
-                return [InventoryResource(
-                    resource_id="my-fn", resource_type=ResourceType.LAMBDA_FUNCTION,
-                    region="ap-south-1", status="Active",
-                )]
+                return [
+                    InventoryResource(
+                        resource_id="my-fn",
+                        resource_type=ResourceType.LAMBDA_FUNCTION,
+                        region="ap-south-1",
+                        status="Active",
+                    )
+                ]
             return []
 
         def s3_impl(self, region):
-            return [InventoryResource(
-                resource_id="my-bucket", resource_type=ResourceType.S3_BUCKET,
-                region="us-west-2", status="available",
-            )]
+            return [
+                InventoryResource(
+                    resource_id="my-bucket",
+                    resource_type=ResourceType.S3_BUCKET,
+                    region="us-west-2",
+                    status="available",
+                )
+            ]
 
         overrides = {
             EC2Collector: ec2_impl,
@@ -643,20 +698,25 @@ class TestMultiServiceMultiRegionDiscovery:
 
         resources_to_return = [
             InventoryResource(
-                resource_id="i-abc", resource_type=ResourceType.EC2_INSTANCE,
-                region="us-east-1", status="running",
+                resource_id="i-abc",
+                resource_type=ResourceType.EC2_INSTANCE,
+                region="us-east-1",
+                status="running",
                 name="web",
                 extra={"instance_type": "t3.micro"},
             ),
             InventoryResource(
-                resource_id="rds-db", resource_type=ResourceType.RDS_INSTANCE,
-                region="us-east-1", status="available",
+                resource_id="rds-db",
+                resource_type=ResourceType.RDS_INSTANCE,
+                region="us-east-1",
+                status="available",
                 arn="arn:aws:rds:us-east-1:123:db:rds-db",
                 extra={"engine": "postgres"},
             ),
         ]
 
-        _empty = lambda self, region: []
+        def _empty(self, region):
+            return []
 
         overrides = {
             EC2Collector: lambda self, region: resources_to_return[:1],
@@ -685,10 +745,14 @@ class TestMultiServiceMultiRegionDiscovery:
         account = _make_account()
 
         def ec2_impl(self, region):
-            return [InventoryResource(
-                resource_id="i-survives", resource_type=ResourceType.EC2_INSTANCE,
-                region="us-east-1", status="running",
-            )]
+            return [
+                InventoryResource(
+                    resource_id="i-survives",
+                    resource_type=ResourceType.EC2_INSTANCE,
+                    region="us-east-1",
+                    status="running",
+                )
+            ]
 
         def eks_impl(self, region):
             raise RuntimeError("AccessDenied: eks:ListClusters")
@@ -709,21 +773,27 @@ class TestMultiServiceMultiRegionDiscovery:
             for p in patches:
                 p.stop()
 
-        ec2_resources = [r for r in result.resources if r.resource_type == ResourceType.EC2_INSTANCE]
+        ec2_resources = [
+            r for r in result.resources if r.resource_type == ResourceType.EC2_INSTANCE
+        ]
         assert len(ec2_resources) == 1, "EC2 resource must survive EKS failure"
-        assert any("EKSClusterCollector" in err for err in result.errors), (
-            "EKS failure must be surfaced in errors"
-        )
+        assert any(
+            "EKSClusterCollector" in err for err in result.errors
+        ), "EKS failure must be surfaced in errors"
 
     def test_two_regions_different_resources(self):
         """Resources discovered in different regions must both appear in results."""
         account = _make_account()
 
         def lambda_impl(self, region):
-            return [InventoryResource(
-                resource_id=f"fn-{region}", resource_type=ResourceType.LAMBDA_FUNCTION,
-                region=region, status="Active",
-            )]
+            return [
+                InventoryResource(
+                    resource_id=f"fn-{region}",
+                    resource_type=ResourceType.LAMBDA_FUNCTION,
+                    region=region,
+                    status="Active",
+                )
+            ]
 
         overrides = {LambdaCollector: lambda_impl}
 
@@ -738,7 +808,9 @@ class TestMultiServiceMultiRegionDiscovery:
             for p in patches:
                 p.stop()
 
-        lambda_resources = [r for r in result.resources if r.resource_type == ResourceType.LAMBDA_FUNCTION]
+        lambda_resources = [
+            r for r in result.resources if r.resource_type == ResourceType.LAMBDA_FUNCTION
+        ]
         regions = {r.region for r in lambda_resources}
         assert "us-east-1" in regions, "us-east-1 Lambda missing"
         assert "eu-west-1" in regions, "eu-west-1 Lambda missing"
@@ -766,12 +838,15 @@ class TestMultiServiceMultiRegionDiscovery:
             for p in patches:
                 p.stop()
 
-        assert len(s3_call_regions) == 1, (
-            f"S3Collector must be called once (global), not {len(s3_call_regions)} times"
-        )
+        assert (
+            len(s3_call_regions) == 1
+        ), f"S3Collector must be called once (global), not {len(s3_call_regions)} times"
 
     def test_rds_and_aurora_are_separate_collectors(self):
         """RDS instances and Aurora clusters must be distinct resource_types."""
+        assert RDSCollector.resource_type == ResourceType.RDS_INSTANCE
+        assert RDSClusterCollector.resource_type == ResourceType.RDS_CLUSTER
+        assert ResourceType.RDS_INSTANCE != ResourceType.RDS_CLUSTER
         assert RDSCollector.resource_type == ResourceType.RDS_INSTANCE
         assert RDSClusterCollector.resource_type == ResourceType.RDS_CLUSTER
         assert ResourceType.RDS_INSTANCE != ResourceType.RDS_CLUSTER

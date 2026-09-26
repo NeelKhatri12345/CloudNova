@@ -3,6 +3,7 @@ API-level tests for GET /cost/analysis/* endpoints.
 
 Mocks CostAnalysisService — no real database or AWS calls.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
@@ -118,15 +119,11 @@ def no_auth_client():
 
 class TestAuthRequired:
     def test_daily_requires_auth(self, no_auth_client):
-        resp = no_auth_client.get(
-            f"{_API}/daily?account_id={_ACCOUNT_ID}"
-        )
+        resp = no_auth_client.get(f"{_API}/daily?account_id={_ACCOUNT_ID}")
         assert resp.status_code == 401
 
     def test_services_requires_auth(self, no_auth_client):
-        resp = no_auth_client.get(
-            f"{_API}/services?account_id={_ACCOUNT_ID}"
-        )
+        resp = no_auth_client.get(f"{_API}/services?account_id={_ACCOUNT_ID}")
         assert resp.status_code == 401
 
 
@@ -163,23 +160,19 @@ class TestGetAnalysisDaily:
 
     def test_invalid_date_range_returns_422(self, client):
         resp = client.get(
-            f"{_API}/daily?account_id={_ACCOUNT_ID}"
-            f"&start_date=2026-07-31&end_date=2026-07-01"
+            f"{_API}/daily?account_id={_ACCOUNT_ID}" f"&start_date=2026-07-31&end_date=2026-07-01"
         )
         assert resp.status_code == 422
 
     def test_equal_dates_returns_422(self, client):
         resp = client.get(
-            f"{_API}/daily?account_id={_ACCOUNT_ID}"
-            f"&start_date=2026-07-01&end_date=2026-07-01"
+            f"{_API}/daily?account_id={_ACCOUNT_ID}" f"&start_date=2026-07-01&end_date=2026-07-01"
         )
         assert resp.status_code == 422
 
     def test_service_404_propagates(self, client):
         client._analysis_svc.get_daily_costs = AsyncMock(
-            side_effect=HTTPException(
-                status_code=404, detail="AWS account not found or inactive."
-            )
+            side_effect=HTTPException(status_code=404, detail="AWS account not found or inactive.")
         )
         resp = client.get(f"{_API}/daily?account_id={_ACCOUNT_ID}")
         assert resp.status_code == 404
@@ -238,9 +231,7 @@ class TestGetAnalysisServices:
 
     def test_service_502_propagates(self, client):
         client._analysis_svc.get_service_summary = AsyncMock(
-            side_effect=HTTPException(
-                status_code=502, detail="Cost Explorer API error: throttled"
-            )
+            side_effect=HTTPException(status_code=502, detail="Cost Explorer API error: throttled")
         )
         resp = client.get(f"{_API}/services?account_id={_ACCOUNT_ID}")
         assert resp.status_code == 502

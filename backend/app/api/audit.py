@@ -4,6 +4,7 @@ Audit log API.
 All audit records returned are scoped to the current user's AWS accounts,
 preventing cross-user information leakage.
 """
+
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query, status

@@ -3,12 +3,13 @@ Cost Explorer DTOs — all types returned by CostExplorerService.
 
 No persistence. No ORM models. Pure Pydantic.
 """
+
 from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -17,14 +18,17 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # Enums
 # ---------------------------------------------------------------------------
 
+
 class Granularity(str, Enum):
     """Time granularity for cost queries."""
+
     DAILY = "DAILY"
     MONTHLY = "MONTHLY"
 
 
 class CostMetric(str, Enum):
     """Cost metric to retrieve from Cost Explorer."""
+
     UNBLENDED_COST = "UnblendedCost"
     BLENDED_COST = "BlendedCost"
     AMORTIZED_COST = "AmortizedCost"
@@ -37,6 +41,7 @@ class CostMetric(str, Enum):
 # ---------------------------------------------------------------------------
 # Request parameters
 # ---------------------------------------------------------------------------
+
 
 class DateRange(BaseModel):
     """Validated date range for a Cost Explorer query.
@@ -52,9 +57,7 @@ class DateRange(BaseModel):
     @model_validator(mode="after")
     def _validate_range(self) -> "DateRange":
         if self.start >= self.end:
-            raise ValueError(
-                f"start ({self.start}) must be strictly before end ({self.end})"
-            )
+            raise ValueError(f"start ({self.start}) must be strictly before end ({self.end})")
         return self
 
     @property
@@ -80,8 +83,10 @@ class CostQueryParams(BaseModel):
     def last_n_days(cls, n: int = 30, **kwargs) -> "CostQueryParams":
         """Convenience constructor for the last N days."""
         from datetime import datetime, timezone
+
         today = datetime.now(timezone.utc).date()
         from datetime import timedelta
+
         return cls(
             date_range=DateRange(start=today - timedelta(days=n), end=today),
             granularity=Granularity.DAILY,
@@ -92,9 +97,9 @@ class CostQueryParams(BaseModel):
     def last_n_months(cls, n: int = 6, **kwargs) -> "CostQueryParams":
         """Convenience constructor for the last N calendar months."""
         from datetime import datetime, timezone
+
         today = datetime.now(timezone.utc).date()
         # Start = first day of the month n months ago
-        import calendar
         start_month = today.month - n
         start_year = today.year
         while start_month <= 0:
@@ -113,6 +118,7 @@ class CostQueryParams(BaseModel):
 # ---------------------------------------------------------------------------
 # Shared primitives
 # ---------------------------------------------------------------------------
+
 
 class CostAmount(BaseModel):
     """A monetary or usage amount with its unit."""
@@ -147,6 +153,7 @@ class TimePeriod(BaseModel):
 # Daily cost DTOs
 # ---------------------------------------------------------------------------
 
+
 class DailyCostPoint(BaseModel):
     """Cost for a single day."""
 
@@ -173,6 +180,7 @@ class DailyCostReport(BaseModel):
 # Monthly cost DTOs
 # ---------------------------------------------------------------------------
 
+
 class MonthlyCostPoint(BaseModel):
     """Cost for a single calendar month."""
 
@@ -195,6 +203,7 @@ class MonthlyCostReport(BaseModel):
 # ---------------------------------------------------------------------------
 # Service-wise cost DTOs
 # ---------------------------------------------------------------------------
+
 
 class ServiceCostEntry(BaseModel):
     """Cost attributed to one AWS service within a time period."""
@@ -229,6 +238,7 @@ class ServiceCostReport(BaseModel):
 # Region-wise cost DTOs
 # ---------------------------------------------------------------------------
 
+
 class RegionCostEntry(BaseModel):
     """Cost attributed to one AWS region within a time period."""
 
@@ -260,6 +270,7 @@ class RegionCostReport(BaseModel):
 # ---------------------------------------------------------------------------
 # Daily service cost DTOs (Step 1 — flat normalized records)
 # ---------------------------------------------------------------------------
+
 
 class DailyServiceCostRecord(BaseModel):
     """Flat daily cost row grouped by AWS service.
@@ -305,6 +316,7 @@ class DailyServiceCostReport(BaseModel):
 # Collector DTO — SERVICE × REGION daily breakdown
 # ---------------------------------------------------------------------------
 
+
 class DailyServiceRegionCostRecord(BaseModel):
     """Normalised daily cost record grouped by AWS service *and* region.
 
@@ -315,9 +327,7 @@ class DailyServiceRegionCostRecord(BaseModel):
     aws_account_id: str = Field(description="12-digit AWS account identifier")
     usage_date: date = Field(description="Period start date — the day this cost belongs to")
     service: str = Field(description="AWS service name as returned by Cost Explorer")
-    region: str = Field(
-        description="AWS region (empty string for globally-scoped services)"
-    )
+    region: str = Field(description="AWS region (empty string for globally-scoped services)")
     amount: Decimal = Field(description="Cost amount")
     currency: str = Field(default="USD", description="ISO-4217 currency code")
     metric: str = Field(description="CE metric used, e.g. 'UnblendedCost'")

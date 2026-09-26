@@ -1,8 +1,8 @@
 """
 Async database configuration and session management (SQLAlchemy 2.0 + asyncpg).
 """
+
 from collections.abc import AsyncGenerator
-from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (

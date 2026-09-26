@@ -9,6 +9,7 @@ Proves:
   5. Default resources remain visible in inventory (not filtered out)
   6. The RESOURCE_TYPE_SERVICE_MAP covers every ResourceType enum value
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -32,6 +33,7 @@ _NOW = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
 # ---------------------------------------------------------------------------
 # 1. _service_from_resource_type — unit tests
 # ---------------------------------------------------------------------------
+
 
 class TestServiceFromResourceType:
     """Ensure the normalization function maps every resource_type correctly."""
@@ -66,9 +68,9 @@ class TestServiceFromResourceType:
 
     def test_security_group_does_NOT_map_to_ec2(self):
         result = _service_from_resource_type("ec2:security-group")
-        assert result == "security-group", (
-            f"ec2:security-group must be 'security-group', not '{result}'"
-        )
+        assert (
+            result == "security-group"
+        ), f"ec2:security-group must be 'security-group', not '{result}'"
 
     def test_elastic_ip_does_NOT_map_to_ec2(self):
         result = _service_from_resource_type("ec2:eip")
@@ -76,15 +78,11 @@ class TestServiceFromResourceType:
 
     def test_nat_gateway_does_NOT_map_to_ec2(self):
         result = _service_from_resource_type("ec2:nat-gateway")
-        assert result == "networking", (
-            f"ec2:nat-gateway must be 'networking', not '{result}'"
-        )
+        assert result == "networking", f"ec2:nat-gateway must be 'networking', not '{result}'"
 
     def test_load_balancer_maps_to_networking(self):
         result = _service_from_resource_type("elbv2:load-balancer")
-        assert result == "networking", (
-            f"elbv2:load-balancer must be 'networking', not '{result}'"
-        )
+        assert result == "networking", f"elbv2:load-balancer must be 'networking', not '{result}'"
 
     # Other services
     def test_ecs_cluster_maps_to_ecs(self):
@@ -114,6 +112,7 @@ class TestServiceFromResourceType:
 # ---------------------------------------------------------------------------
 # 2. RESOURCE_TYPE_SERVICE_MAP coverage — every ResourceType must be mapped
 # ---------------------------------------------------------------------------
+
 
 class TestResourceTypeMapCoverage:
     """Every ResourceType enum value must appear in every classification map."""
@@ -151,9 +150,7 @@ class TestResourceTypeMapCoverage:
         ]
         for rt in networking_types:
             svc = RESOURCE_TYPE_SERVICE_MAP[rt.value]
-            assert svc != "ec2", (
-                f"ResourceType.{rt.name} maps to 'ec2' but must NOT"
-            )
+            assert svc != "ec2", f"ResourceType.{rt.name} maps to 'ec2' but must NOT"
 
     def test_free_resources_are_not_billable(self):
         """VPC, Subnet, SG are free AWS constructs."""
@@ -165,6 +162,7 @@ class TestResourceTypeMapCoverage:
 # ---------------------------------------------------------------------------
 # 3. _resource_to_row — classification metadata injection
 # ---------------------------------------------------------------------------
+
 
 class TestResourceToRowClassification:
     """Verify that resource_to_row injects resource_category and billable."""
@@ -198,9 +196,7 @@ class TestResourceToRowClassification:
             extra={"is_default": True, "cidr_block": "172.31.0.0/16"},
         )
         row = InventoryService._resource_to_row(account, res, _NOW)
-        assert row["service"] == "vpc", (
-            f"VPC service must be 'vpc', got '{row['service']}'"
-        )
+        assert row["service"] == "vpc", f"VPC service must be 'vpc', got '{row['service']}'"
         assert row["resource_metadata"]["resource_category"] == "networking"
         assert row["resource_metadata"]["billable"] is False
 
@@ -227,9 +223,9 @@ class TestResourceToRowClassification:
             extra={"group_name": "default", "is_default": True},
         )
         row = InventoryService._resource_to_row(account, res, _NOW)
-        assert row["service"] == "security-group", (
-            f"SecurityGroup service must be 'security-group', got '{row['service']}'"
-        )
+        assert (
+            row["service"] == "security-group"
+        ), f"SecurityGroup service must be 'security-group', got '{row['service']}'"
         assert row["resource_metadata"]["billable"] is False
 
     def test_elastic_ip_service_is_networking_not_ec2(self):
@@ -288,6 +284,7 @@ class TestResourceToRowClassification:
 # 4. is_default metadata from collectors
 # ---------------------------------------------------------------------------
 
+
 class TestIsDefaultMetadata:
     """VPCCollector / SubnetCollector / SecurityGroupCollector must expose is_default."""
 
@@ -305,12 +302,20 @@ class TestIsDefaultMetadata:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"Vpcs": [
-                {"VpcId": "vpc-default", "State": "available",
-                 "IsDefault": True, "CidrBlock": "172.31.0.0/16", "Tags": [],
-                 "DhcpOptionsId": "dopt-1", "InstanceTenancy": "default",
-                 "Ipv6CidrBlockAssociationSet": []},
-            ]}
+            {
+                "Vpcs": [
+                    {
+                        "VpcId": "vpc-default",
+                        "State": "available",
+                        "IsDefault": True,
+                        "CidrBlock": "172.31.0.0/16",
+                        "Tags": [],
+                        "DhcpOptionsId": "dopt-1",
+                        "InstanceTenancy": "default",
+                        "Ipv6CidrBlockAssociationSet": [],
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
@@ -332,12 +337,20 @@ class TestIsDefaultMetadata:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"Vpcs": [
-                {"VpcId": "vpc-custom", "State": "available",
-                 "IsDefault": False, "CidrBlock": "10.0.0.0/16", "Tags": [],
-                 "DhcpOptionsId": "dopt-1", "InstanceTenancy": "default",
-                 "Ipv6CidrBlockAssociationSet": []},
-            ]}
+            {
+                "Vpcs": [
+                    {
+                        "VpcId": "vpc-custom",
+                        "State": "available",
+                        "IsDefault": False,
+                        "CidrBlock": "10.0.0.0/16",
+                        "Tags": [],
+                        "DhcpOptionsId": "dopt-1",
+                        "InstanceTenancy": "default",
+                        "Ipv6CidrBlockAssociationSet": [],
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
@@ -359,12 +372,21 @@ class TestIsDefaultMetadata:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"Subnets": [
-                {"SubnetId": "subnet-default", "State": "available", "Tags": [],
-                 "DefaultForAz": True, "VpcId": "vpc-default",
-                 "CidrBlock": "172.31.0.0/20", "AvailabilityZone": "us-east-1a",
-                 "AvailableIpAddressCount": 4089, "MapPublicIpOnLaunch": True},
-            ]}
+            {
+                "Subnets": [
+                    {
+                        "SubnetId": "subnet-default",
+                        "State": "available",
+                        "Tags": [],
+                        "DefaultForAz": True,
+                        "VpcId": "vpc-default",
+                        "CidrBlock": "172.31.0.0/20",
+                        "AvailabilityZone": "us-east-1a",
+                        "AvailableIpAddressCount": 4089,
+                        "MapPublicIpOnLaunch": True,
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
@@ -388,25 +410,37 @@ class TestIsDefaultMetadata:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"SecurityGroups": [
-                {"GroupId": "sg-default", "GroupName": "default",
-                 "Description": "default VPC security group",
-                 "VpcId": "vpc-default", "Tags": [],
-                 "IpPermissions": [], "IpPermissionsEgress": []},
-                {"GroupId": "sg-custom", "GroupName": "my-sg",
-                 "Description": "Custom sg",
-                 "VpcId": "vpc-default", "Tags": [],
-                 "IpPermissions": [{"IpProtocol": "tcp"}], "IpPermissionsEgress": []},
-            ]}
+            {
+                "SecurityGroups": [
+                    {
+                        "GroupId": "sg-default",
+                        "GroupName": "default",
+                        "Description": "default VPC security group",
+                        "VpcId": "vpc-default",
+                        "Tags": [],
+                        "IpPermissions": [],
+                        "IpPermissionsEgress": [],
+                    },
+                    {
+                        "GroupId": "sg-custom",
+                        "GroupName": "my-sg",
+                        "Description": "Custom sg",
+                        "VpcId": "vpc-default",
+                        "Tags": [],
+                        "IpPermissions": [{"IpProtocol": "tcp"}],
+                        "IpPermissionsEgress": [],
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
 
         default_sg = next(r for r in resources if r.resource_id == "sg-default")
-        custom_sg  = next(r for r in resources if r.resource_id == "sg-custom")
+        custom_sg = next(r for r in resources if r.resource_id == "sg-custom")
 
-        assert default_sg.extra["is_default"] is True,  "default SG must have is_default=True"
-        assert custom_sg.extra["is_default"] is False,  "custom SG must have is_default=False"
+        assert default_sg.extra["is_default"] is True, "default SG must have is_default=True"
+        assert custom_sg.extra["is_default"] is False, "custom SG must have is_default=False"
 
     def test_default_resources_remain_in_inventory(self):
         """Default VPC/Subnet/SG must NOT be filtered from inventory results."""
@@ -423,20 +457,25 @@ class TestIsDefaultMetadata:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"SecurityGroups": [
-                {"GroupId": "sg-default", "GroupName": "default",
-                 "Description": "default VPC security group",
-                 "VpcId": "vpc-default", "Tags": [],
-                 "IpPermissions": [], "IpPermissionsEgress": []},
-            ]}
+            {
+                "SecurityGroups": [
+                    {
+                        "GroupId": "sg-default",
+                        "GroupName": "default",
+                        "Description": "default VPC security group",
+                        "VpcId": "vpc-default",
+                        "Tags": [],
+                        "IpPermissions": [],
+                        "IpPermissionsEgress": [],
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
 
         # The default SG must still be in the list — not hidden
-        assert len(resources) == 1, (
-            "Default security group must appear in inventory results"
-        )
+        assert len(resources) == 1, "Default security group must appear in inventory results"
         assert resources[0].resource_id == "sg-default"
         assert resources[0].extra["is_default"] is True
 
@@ -444,6 +483,7 @@ class TestIsDefaultMetadata:
 # ---------------------------------------------------------------------------
 # 5. End-to-end: inventory_service._resource_to_row for networking types
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_sync_inventory_maps_vpc_resources_to_correct_service():
@@ -518,10 +558,14 @@ async def test_sync_inventory_maps_vpc_resources_to_correct_service():
         regions_scanned=["us-east-1"],
         default_region="us-east-1",
         successful_regions_by_type={
-            rt.value: ["us-east-1"] for rt in [
-                ResourceType.EC2_INSTANCE, ResourceType.VPC,
-                ResourceType.SECURITY_GROUP, ResourceType.SUBNET,
-                ResourceType.ELASTIC_IP, ResourceType.NAT_GATEWAY,
+            rt.value: ["us-east-1"]
+            for rt in [
+                ResourceType.EC2_INSTANCE,
+                ResourceType.VPC,
+                ResourceType.SECURITY_GROUP,
+                ResourceType.SUBNET,
+                ResourceType.ELASTIC_IP,
+                ResourceType.NAT_GATEWAY,
             ]
         },
     )
@@ -530,7 +574,7 @@ async def test_sync_inventory_maps_vpc_resources_to_correct_service():
         "app.services.inventory_service.collect_account_inventory",
         return_value=mock_result,
     ):
-        resp = await service.sync_inventory(user, 42)
+        await service.sync_inventory(user, 42)
 
     upserted_rows = service.cloud_resource_repo.bulk_upsert_raw.call_args[0][0]
     rows_by_id = {r["resource_id"]: r for r in upserted_rows}
@@ -539,9 +583,9 @@ async def test_sync_inventory_maps_vpc_resources_to_correct_service():
     assert rows_by_id["i-ec2"]["service"] == "ec2", "EC2 instance must have service='ec2'"
 
     # VPC → must NOT be 'ec2'
-    assert rows_by_id["vpc-001"]["service"] == "vpc", (
-        f"VPC must have service='vpc', got '{rows_by_id['vpc-001']['service']}'"
-    )
+    assert (
+        rows_by_id["vpc-001"]["service"] == "vpc"
+    ), f"VPC must have service='vpc', got '{rows_by_id['vpc-001']['service']}'"
 
     # Security Group → must NOT be 'ec2'
     assert rows_by_id["sg-default"]["service"] == "security-group", (

@@ -4,6 +4,7 @@ Executor for rule: ebs_unattached
 Dry-run action: delete the unattached EBS volume (after snapshot).
 Live action: create snapshot first, then delete the volume.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -38,7 +39,10 @@ class EBSUnattachedExecutor(OptimizationExecutor):
         if is_dry_run:
             note = ""
             if not dry_run and not settings.ENABLE_AWS_MUTATIONS:
-                note = " (Note: Live execution was requested but is disabled by ENABLE_AWS_MUTATIONS=false settings)"
+                note = (
+                    " (Note: Live execution was requested but is disabled by "
+                    "ENABLE_AWS_MUTATIONS=false settings)"
+                )
 
             message = (
                 f"[DRY RUN] Would snapshot and delete unattached EBS volume "
@@ -64,9 +68,7 @@ class EBSUnattachedExecutor(OptimizationExecutor):
                         "ec2:CreateSnapshot (pre-deletion backup)",
                         "ec2:DeleteVolume",
                     ],
-                    "dry_run_note": (
-                        "A snapshot would be created before deletion."
-                    ),
+                    "dry_run_note": ("A snapshot would be created before deletion."),
                 },
             )
 
@@ -90,8 +92,8 @@ class EBSUnattachedExecutor(OptimizationExecutor):
             volume_deleted = True
 
             message = (
-                f"Successfully created snapshot '{snapshot_id}' and deleted EBS volume '{request.resource_id}' "
-                f"in region '{request.region}'."
+                f"Successfully created snapshot '{snapshot_id}' and deleted EBS volume "
+                f"'{request.resource_id}' in region '{request.region}'."
             )
 
             return ExecutionResult(
@@ -106,7 +108,9 @@ class EBSUnattachedExecutor(OptimizationExecutor):
                 details={
                     "snapshot_id": snapshot_id,
                     "volume_deleted": volume_deleted,
-                    "snapshot_request_id": snapshot_resp.get("ResponseMetadata", {}).get("RequestId"),
+                    "snapshot_request_id": snapshot_resp.get("ResponseMetadata", {}).get(
+                        "RequestId"
+                    ),
                     "delete_request_id": delete_resp.get("ResponseMetadata", {}).get("RequestId"),
                 },
             )

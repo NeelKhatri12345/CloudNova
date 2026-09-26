@@ -16,8 +16,18 @@ def upgrade() -> None:
     op.create_table(
         "users",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("email", sa.String(length=255), nullable=False),
         sa.Column("username", sa.String(length=100), nullable=False),
         sa.Column("hashed_password", sa.String(length=255), nullable=False),
@@ -30,25 +40,49 @@ def upgrade() -> None:
     op.create_table(
         "aws_accounts",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("user_id", sa.Integer(), nullable=False),
         sa.Column("aws_account_id", sa.String(length=12), nullable=False),
         sa.Column("account_name", sa.String(length=255), nullable=True),
         sa.Column("role_arn", sa.Text(), nullable=True),
-        sa.Column("default_region", sa.String(length=32), server_default="us-east-1", nullable=False),
+        sa.Column(
+            "default_region", sa.String(length=32), server_default="us-east-1", nullable=False
+        ),
         sa.Column("is_active", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(op.f("ix_aws_accounts_aws_account_id"), "aws_accounts", ["aws_account_id"], unique=False)
+    op.create_index(
+        op.f("ix_aws_accounts_aws_account_id"), "aws_accounts", ["aws_account_id"], unique=False
+    )
     op.create_index(op.f("ix_aws_accounts_user_id"), "aws_accounts", ["user_id"], unique=False)
 
     op.create_table(
         "cost_records",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("aws_account_id", sa.Integer(), nullable=False),
         sa.Column("service_name", sa.String(length=128), nullable=False),
         sa.Column("amount", sa.Numeric(precision=18, scale=4), nullable=False),
@@ -70,15 +104,31 @@ def upgrade() -> None:
             name="uq_cost_record_account_service_date_granularity",
         ),
     )
-    op.create_index(op.f("ix_cost_records_aws_account_id"), "cost_records", ["aws_account_id"], unique=False)
-    op.create_index(op.f("ix_cost_records_service_name"), "cost_records", ["service_name"], unique=False)
-    op.create_index(op.f("ix_cost_records_usage_date"), "cost_records", ["usage_date"], unique=False)
+    op.create_index(
+        op.f("ix_cost_records_aws_account_id"), "cost_records", ["aws_account_id"], unique=False
+    )
+    op.create_index(
+        op.f("ix_cost_records_service_name"), "cost_records", ["service_name"], unique=False
+    )
+    op.create_index(
+        op.f("ix_cost_records_usage_date"), "cost_records", ["usage_date"], unique=False
+    )
 
     op.create_table(
         "recommendations",
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("aws_account_id", sa.Integer(), nullable=False),
         sa.Column("recommendation_type", sa.String(length=64), nullable=False),
         sa.Column("title", sa.String(length=255), nullable=False),
@@ -87,7 +137,14 @@ def upgrade() -> None:
         sa.Column("currency", sa.String(length=3), server_default="USD", nullable=False),
         sa.Column(
             "status",
-            sa.Enum("open", "acknowledged", "implemented", "dismissed", name="recommendation_status", native_enum=False),
+            sa.Enum(
+                "open",
+                "acknowledged",
+                "implemented",
+                "dismissed",
+                name="recommendation_status",
+                native_enum=False,
+            ),
             server_default="open",
             nullable=False,
         ),
@@ -95,8 +152,18 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["aws_account_id"], ["aws_accounts.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(op.f("ix_recommendations_aws_account_id"), "recommendations", ["aws_account_id"], unique=False)
-    op.create_index(op.f("ix_recommendations_recommendation_type"), "recommendations", ["recommendation_type"], unique=False)
+    op.create_index(
+        op.f("ix_recommendations_aws_account_id"),
+        "recommendations",
+        ["aws_account_id"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_recommendations_recommendation_type"),
+        "recommendations",
+        ["recommendation_type"],
+        unique=False,
+    )
     op.create_index(op.f("ix_recommendations_status"), "recommendations", ["status"], unique=False)
 
 

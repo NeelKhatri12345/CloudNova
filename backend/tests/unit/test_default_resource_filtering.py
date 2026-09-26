@@ -2,13 +2,14 @@
 Unit tests for default AWS resource identification and filtering.
 
 Verifies:
-  1. Default VPC (IsDefault=True), Default Subnet (DefaultForAz=True), Default Security Group (GroupName="default")
-     are marked is_default=True and is_aws_managed=True.
-  2. Custom VPC, custom Subnet, custom Security Group, and EC2/EBS/RDS/Lambda/S3 are marked is_default=False.
+  1. Default VPC, default subnet, and default security group are marked
+     is_default=True and is_aws_managed=True.
+  2. Custom VPC, subnet, security group, and EC2/EBS/RDS/Lambda/S3 are is_default=False.
   3. GET /inventory (include_default=False) excludes default resources by default.
   4. GET /inventory (include_default=True) includes default resources.
   5. hidden_default_count and total counts are calculated accurately.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -19,7 +20,6 @@ import pytest
 from app.models.aws_account import AWSAccount
 from app.models.cloud_resource import CloudResource
 from app.models.user import User
-from app.schemas.inventory import InventoryResource, ResourceType
 from app.services.inventory_service import InventoryService
 from app.integrations.aws.collectors.vpc import (
     VPCCollector,
@@ -35,6 +35,7 @@ _NOW = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
 # 1. Collector-level detection tests
 # ---------------------------------------------------------------------------
 
+
 class TestDefaultResourceDetection:
     """Verify that collectors accurately set is_default and is_aws_managed based on AWS metadata."""
 
@@ -49,10 +50,24 @@ class TestDefaultResourceDetection:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"Vpcs": [
-                {"VpcId": "vpc-default", "State": "available", "IsDefault": True, "CidrBlock": "172.31.0.0/16", "Tags": []},
-                {"VpcId": "vpc-custom", "State": "available", "IsDefault": False, "CidrBlock": "10.0.0.0/16", "Tags": []},
-            ]}
+            {
+                "Vpcs": [
+                    {
+                        "VpcId": "vpc-default",
+                        "State": "available",
+                        "IsDefault": True,
+                        "CidrBlock": "172.31.0.0/16",
+                        "Tags": [],
+                    },
+                    {
+                        "VpcId": "vpc-custom",
+                        "State": "available",
+                        "IsDefault": False,
+                        "CidrBlock": "10.0.0.0/16",
+                        "Tags": [],
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
@@ -76,10 +91,22 @@ class TestDefaultResourceDetection:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"Subnets": [
-                {"SubnetId": "subnet-def", "State": "available", "DefaultForAz": True, "Tags": []},
-                {"SubnetId": "subnet-cust", "State": "available", "DefaultForAz": False, "Tags": []},
-            ]}
+            {
+                "Subnets": [
+                    {
+                        "SubnetId": "subnet-def",
+                        "State": "available",
+                        "DefaultForAz": True,
+                        "Tags": [],
+                    },
+                    {
+                        "SubnetId": "subnet-cust",
+                        "State": "available",
+                        "DefaultForAz": False,
+                        "Tags": [],
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
@@ -103,11 +130,18 @@ class TestDefaultResourceDetection:
         mock_pag = MagicMock()
         mock_client.get_paginator.return_value = mock_pag
         mock_pag.paginate.return_value = [
-            {"SecurityGroups": [
-                {"GroupId": "sg-def", "GroupName": "default", "VpcId": "vpc-1", "Tags": []},
-                {"GroupId": "sg-cust", "GroupName": "my-web-sg", "VpcId": "vpc-1", "Tags": []},
-                {"GroupId": "sg-custom-default-name", "GroupName": "default-app-sg", "VpcId": "vpc-1", "Tags": []},
-            ]}
+            {
+                "SecurityGroups": [
+                    {"GroupId": "sg-def", "GroupName": "default", "VpcId": "vpc-1", "Tags": []},
+                    {"GroupId": "sg-cust", "GroupName": "my-web-sg", "VpcId": "vpc-1", "Tags": []},
+                    {
+                        "GroupId": "sg-custom-default-name",
+                        "GroupName": "default-app-sg",
+                        "VpcId": "vpc-1",
+                        "Tags": [],
+                    },
+                ]
+            }
         ]
         with patch.object(collector, "_get_client", return_value=mock_client):
             resources = collector.collect("us-east-1")
@@ -129,6 +163,7 @@ class TestDefaultResourceDetection:
 # 2. Service-level filtering tests (include_default=False vs True)
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_get_grouped_inventory_resource_scopes():
     session = AsyncMock()
@@ -145,32 +180,64 @@ async def test_get_grouped_inventory_resource_scopes():
 
     # Create mock DB objects
     res_ec2 = CloudResource(
-        id=1, aws_account_db_id=10, aws_account_id="123456789012",
-        resource_id="i-1", resource_type="ec2:instance", service="ec2",
-        region="us-east-1", name="web", status="running", tags={},
+        id=1,
+        aws_account_db_id=10,
+        aws_account_id="123456789012",
+        resource_id="i-1",
+        resource_type="ec2:instance",
+        service="ec2",
+        region="us-east-1",
+        name="web",
+        status="running",
+        tags={},
         resource_metadata={"is_default": False, "resource_category": "compute"},
-        discovered_at=_NOW, updated_at=_NOW,
+        discovered_at=_NOW,
+        updated_at=_NOW,
     )
     res_default_vpc = CloudResource(
-        id=2, aws_account_db_id=10, aws_account_id="123456789012",
-        resource_id="vpc-default", resource_type="ec2:vpc", service="vpc",
-        region="us-east-1", name="vpc-default", status="available", tags={},
+        id=2,
+        aws_account_db_id=10,
+        aws_account_id="123456789012",
+        resource_id="vpc-default",
+        resource_type="ec2:vpc",
+        service="vpc",
+        region="us-east-1",
+        name="vpc-default",
+        status="available",
+        tags={},
         resource_metadata={"is_default": True, "is_aws_managed": True},
-        discovered_at=_NOW, updated_at=_NOW,
+        discovered_at=_NOW,
+        updated_at=_NOW,
     )
     res_custom_vpc = CloudResource(
-        id=3, aws_account_db_id=10, aws_account_id="123456789012",
-        resource_id="vpc-custom", resource_type="ec2:vpc", service="vpc",
-        region="us-east-1", name="vpc-custom", status="available", tags={},
+        id=3,
+        aws_account_db_id=10,
+        aws_account_id="123456789012",
+        resource_id="vpc-custom",
+        resource_type="ec2:vpc",
+        service="vpc",
+        region="us-east-1",
+        name="vpc-custom",
+        status="available",
+        tags={},
         resource_metadata={"is_default": False},
-        discovered_at=_NOW, updated_at=_NOW,
+        discovered_at=_NOW,
+        updated_at=_NOW,
     )
     res_default_sg = CloudResource(
-        id=4, aws_account_db_id=10, aws_account_id="123456789012",
-        resource_id="sg-default", resource_type="ec2:security-group", service="security-group",
-        region="us-east-1", name="default", status="active", tags={},
+        id=4,
+        aws_account_db_id=10,
+        aws_account_id="123456789012",
+        resource_id="sg-default",
+        resource_type="ec2:security-group",
+        service="security-group",
+        region="us-east-1",
+        name="default",
+        status="active",
+        tags={},
         resource_metadata={"is_default": True, "is_aws_managed": True},
-        discovered_at=_NOW, updated_at=_NOW,
+        discovered_at=_NOW,
+        updated_at=_NOW,
     )
 
     service.cloud_resource_repo.list_by_user_accounts = AsyncMock(
@@ -210,4 +277,3 @@ async def test_get_grouped_inventory_resource_scopes():
     # 4) Legacy include_default=True fallback
     resp_legacy = await service.get_grouped_inventory(user, include_default=True)
     assert resp_legacy.total == 4
-

@@ -15,13 +15,13 @@ Run with::
 
     pytest tests/unit/test_cost_sync_scheduler.py -v
 """
+
 from __future__ import annotations
 
-import asyncio
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Optional
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -252,9 +252,7 @@ class TestSyncSingleAccountCostSuccess:
             ),
             patch(
                 "app.core.cost_sync_scheduler._run_cost_sync_for_account",
-                new=AsyncMock(
-                    return_value={"imported": 10, "updated": 2, "skipped": 0}
-                ),
+                new=AsyncMock(return_value={"imported": 10, "updated": 2, "skipped": 0}),
             ),
             patch(
                 "app.core.cost_sync_scheduler.get_settings",
@@ -281,9 +279,7 @@ class TestSyncSingleAccountCostSuccess:
             ),
             patch(
                 "app.core.cost_sync_scheduler._run_cost_sync_for_account",
-                new=AsyncMock(
-                    return_value={"imported": 5, "updated": 0, "skipped": 1}
-                ),
+                new=AsyncMock(return_value={"imported": 5, "updated": 0, "skipped": 1}),
             ),
             patch(
                 "app.core.cost_sync_scheduler.get_settings",
@@ -371,7 +367,7 @@ class TestSyncSingleAccountCostSuccess:
         assert result is True
         state = mod._SYNC_STATE[3]
         assert state.consecutive_failures == 0
-        assert state.fail_count == 5   # historical count preserved
+        assert state.fail_count == 5  # historical count preserved
         assert state.sync_count == 1
 
 
@@ -475,8 +471,8 @@ class TestSyncSingleAccountCostRetry:
         assert result is True
         state = mod._SYNC_STATE[5]
         assert state.status is CostSyncStatus.SUCCESS
-        assert state.fail_count == 2      # two failures recorded
-        assert state.sync_count == 1      # one eventual success
+        assert state.fail_count == 2  # two failures recorded
+        assert state.sync_count == 1  # one eventual success
         assert state.consecutive_failures == 0
 
     @pytest.mark.asyncio
@@ -570,7 +566,7 @@ class TestSyncSingleAccountCostRetry:
         state = mod._SYNC_STATE[8]
         assert state.status is CostSyncStatus.FAILED
         assert state.last_error == "bad data"
-        assert state.fail_count == 2     # 1 initial + 1 retry
+        assert state.fail_count == 2  # 1 initial + 1 retry
         assert state.consecutive_failures == 2
         assert state.sync_count == 0
 

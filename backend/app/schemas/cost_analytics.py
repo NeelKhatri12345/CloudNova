@@ -4,6 +4,7 @@ Cost analytics schemas — all DTOs returned by CostAnalyticsService.
 These are read-only, purely derived from stored CostRecord data.
 No AWS integration types leak into this module.
 """
+
 from __future__ import annotations
 
 from datetime import date

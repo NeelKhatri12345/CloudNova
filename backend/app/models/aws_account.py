@@ -1,6 +1,7 @@
 """
 AWS account ORM model.
 """
+
 from typing import TYPE_CHECKING, List, Optional
 
 from sqlalchemy import Boolean, ForeignKey, String, Text
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
     from app.models.recommendation import Recommendation
     from app.models.user import User
     from app.models.approval_request import ApprovalRequest
+
 
 class AWSAccount(BaseModel):
     __tablename__ = "aws_accounts"

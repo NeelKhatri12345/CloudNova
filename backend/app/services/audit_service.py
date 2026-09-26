@@ -1,6 +1,7 @@
 """
 Audit log service.
 """
+
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,13 +25,15 @@ class AuditService:
         details: Dict[str, Any],
     ) -> AuditLog:
         """Create and persist an audit log entry in the database."""
-        return await self.repository.create({
-            "user_id": user_id,
-            "action": action,
-            "target_type": target_type,
-            "target_id": target_id,
-            "details": details,
-        })
+        return await self.repository.create(
+            {
+                "user_id": user_id,
+                "action": action,
+                "target_type": target_type,
+                "target_id": target_id,
+                "details": details,
+            }
+        )
 
     async def get_logs(
         self,
@@ -62,6 +65,7 @@ class AuditService:
         cannot see another user's approval history by browsing audit log IDs.
         """
         from app.repositories.aws_account_repository import AWSAccountRepository
+
         aws_repo = AWSAccountRepository(self.repository.session)
         accounts = await aws_repo.list(filters={"user_id": user_id})
         account_ids = [a.id for a in accounts]

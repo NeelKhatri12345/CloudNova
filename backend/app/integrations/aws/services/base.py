@@ -1,6 +1,7 @@
 """
 Base AWS service class with common functionality.
 """
+
 from typing import Any, Optional
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -36,7 +37,7 @@ class BaseAWSService:
     ) -> Any:
         """Get or create a cached client for the service."""
         cache_key = f"{service_name}:{region_name or 'default'}"
-        
+
         if cache_key not in self._clients:
             self._clients[cache_key] = self.client_factory.create_client(
                 service_name,
@@ -45,7 +46,7 @@ class BaseAWSService:
                 region_name=region_name,
                 **client_kwargs,
             )
-            
+
         return self._clients[cache_key]
 
     def _execute_with_error_handling(
@@ -58,16 +59,16 @@ class BaseAWSService:
     ) -> Any:
         """
         Execute AWS operation with standardized error handling.
-        
+
         Args:
             operation_func: Function to execute
             service: AWS service name for error context
             operation: Operation name for error context
             default_message: Default error message
-            
+
         Returns:
             Result of operation_func
-            
+
         Raises:
             AWSIntegrationError: If operation fails
         """
@@ -75,7 +76,7 @@ class BaseAWSService:
             result = operation_func()
             logger.debug("AWS operation succeeded: %s.%s", service, operation)
             return result
-            
+
         except ClientError as exc:
             logger.error(
                 "AWS ClientError in %s.%s: %s",
@@ -89,7 +90,7 @@ class BaseAWSService:
                 operation=operation,
                 default_message=default_message,
             )
-            
+
         except BotoCoreError as exc:
             logger.error("AWS BotoCoreError in %s.%s: %s", service, operation, exc)
             self.client_factory.handle_boto_error(
@@ -98,7 +99,7 @@ class BaseAWSService:
                 operation=operation,
                 default_message=default_message,
             )
-            
+
         except Exception as exc:
             logger.error("Unexpected error in %s.%s: %s", service, operation, exc)
             raise AWSIntegrationError(

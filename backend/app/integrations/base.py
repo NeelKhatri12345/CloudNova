@@ -1,6 +1,7 @@
 """
 Base Integration Class
 """
+
 import httpx
 from typing import Optional, Dict, Any
 from app.core.logging import get_logger
@@ -11,10 +12,10 @@ logger = get_logger(__name__)
 class BaseIntegration:
     """
     Base integration class for external services
-    
+
     Provides common functionality for HTTP-based integrations
     """
-    
+
     def __init__(
         self,
         base_url: str,
@@ -23,7 +24,7 @@ class BaseIntegration:
     ):
         """
         Initialize integration
-        
+
         Args:
             base_url: Base URL for the service
             api_key: API key for authentication
@@ -33,7 +34,7 @@ class BaseIntegration:
         self.api_key = api_key
         self.timeout = timeout
         self._client: Optional[httpx.AsyncClient] = None
-    
+
     @property
     def client(self) -> httpx.AsyncClient:
         """Get or create HTTP client"""
@@ -45,11 +46,11 @@ class BaseIntegration:
                 timeout=self.timeout,
             )
         return self._client
-    
+
     def _get_headers(self) -> Dict[str, str]:
         """
         Get request headers
-        
+
         Returns:
             Headers dictionary
         """
@@ -57,12 +58,12 @@ class BaseIntegration:
             "Content-Type": "application/json",
             "User-Agent": "CloudNova/1.0",
         }
-        
+
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        
+
         return headers
-    
+
     async def get(
         self,
         endpoint: str,
@@ -70,11 +71,11 @@ class BaseIntegration:
     ) -> Optional[Dict[str, Any]]:
         """
         Make GET request
-        
+
         Args:
             endpoint: API endpoint
             params: Query parameters
-            
+
         Returns:
             Response data or None on error
         """
@@ -85,7 +86,7 @@ class BaseIntegration:
         except httpx.HTTPError as e:
             logger.error(f"GET request failed: {e}")
             return None
-    
+
     async def post(
         self,
         endpoint: str,
@@ -93,11 +94,11 @@ class BaseIntegration:
     ) -> Optional[Dict[str, Any]]:
         """
         Make POST request
-        
+
         Args:
             endpoint: API endpoint
             data: Request body data
-            
+
         Returns:
             Response data or None on error
         """
@@ -108,7 +109,7 @@ class BaseIntegration:
         except httpx.HTTPError as e:
             logger.error(f"POST request failed: {e}")
             return None
-    
+
     async def put(
         self,
         endpoint: str,
@@ -116,11 +117,11 @@ class BaseIntegration:
     ) -> Optional[Dict[str, Any]]:
         """
         Make PUT request
-        
+
         Args:
             endpoint: API endpoint
             data: Request body data
-            
+
         Returns:
             Response data or None on error
         """
@@ -131,14 +132,14 @@ class BaseIntegration:
         except httpx.HTTPError as e:
             logger.error(f"PUT request failed: {e}")
             return None
-    
+
     async def delete(self, endpoint: str) -> bool:
         """
         Make DELETE request
-        
+
         Args:
             endpoint: API endpoint
-            
+
         Returns:
             True if successful, False otherwise
         """
@@ -149,16 +150,16 @@ class BaseIntegration:
         except httpx.HTTPError as e:
             logger.error(f"DELETE request failed: {e}")
             return False
-    
+
     async def close(self):
         """Close HTTP client"""
         if self._client and not self._client.is_closed:
             await self._client.aclose()
-    
+
     async def __aenter__(self):
         """Async context manager entry"""
         return self
-    
+
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         """Async context manager exit"""
         await self.close()

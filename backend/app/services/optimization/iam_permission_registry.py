@@ -9,6 +9,7 @@ Maps each rule_id to:
 
 This registry is the single source of truth for IAM metadata.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -52,7 +53,10 @@ _REGISTRY: Dict[str, RuleIAMMetadata] = {
         rule_id="ec2_stopped_with_ebs",
         service="ec2",
         display_name="Stopped EC2 with Attached EBS",
-        description="Stopped EC2 instance with EBS volumes still attached and incurring storage costs.",
+        description=(
+            "Stopped EC2 instance with EBS volumes still attached "
+            "and incurring storage costs."
+        ),
         required_read_permissions=["ec2:DescribeInstances", "ec2:DescribeVolumes"],
         required_mutation_permissions=[],
         remediation_supported=False,
@@ -73,7 +77,10 @@ _REGISTRY: Dict[str, RuleIAMMetadata] = {
         rule_id="ebs_gp2_to_gp3",
         service="ebs",
         display_name="EBS gp2 → gp3 Upgrade",
-        description="EBS gp2 volume that can be upgraded to gp3 for lower cost and higher performance.",
+        description=(
+            "EBS gp2 volume that can be upgraded to gp3 for lower cost "
+            "and higher performance."
+        ),
         required_read_permissions=["ec2:DescribeVolumes"],
         required_mutation_permissions=["ec2:ModifyVolume"],
         remediation_supported=True,
@@ -148,7 +155,10 @@ _REGISTRY: Dict[str, RuleIAMMetadata] = {
         rule_id="lambda_memory_rightsizing",
         service="lambda",
         display_name="Lambda Memory Right-Sizing Opportunity",
-        description="Lambda function with high memory allocation and very short execution duration.",
+        description=(
+            "Lambda function with high memory allocation and very short "
+            "execution duration."
+        ),
         required_read_permissions=[
             "lambda:ListFunctions",
             "lambda:GetFunctionConfiguration",
@@ -178,7 +188,10 @@ _REGISTRY: Dict[str, RuleIAMMetadata] = {
         rule_id="elastic_ip_unassociated",
         service="networking",
         display_name="Unassociated Elastic IP",
-        description="Elastic IP allocated but not associated with any instance or network interface.",
+        description=(
+            "Elastic IP allocated but not associated with any instance "
+            "or network interface."
+        ),
         required_read_permissions=["ec2:DescribeAddresses"],
         required_mutation_permissions=["ec2:ReleaseAddress"],
         remediation_supported=True,
@@ -233,7 +246,10 @@ _REGISTRY: Dict[str, RuleIAMMetadata] = {
         rule_id="cloudwatch_log_retention_not_set",
         service="cloudwatch",
         display_name="CloudWatch Log Group — No Retention Policy",
-        description="Log group with no retention policy (Never Expire), accumulating logs indefinitely.",
+        description=(
+            "Log group with no retention policy (Never Expire), "
+            "accumulating logs indefinitely."
+        ),
         required_read_permissions=["logs:DescribeLogGroups", "logs:ListTagsLogGroup"],
         required_mutation_permissions=["logs:PutRetentionPolicy"],
         remediation_supported=True,
@@ -243,7 +259,10 @@ _REGISTRY: Dict[str, RuleIAMMetadata] = {
         rule_id="cloudwatch_log_retention_excessive",
         service="cloudwatch",
         display_name="CloudWatch Log Group — Excessive Retention",
-        description="Log group with a very long retention period that may exceed operational needs.",
+        description=(
+            "Log group with a very long retention period that may exceed "
+            "operational needs."
+        ),
         required_read_permissions=["logs:DescribeLogGroups", "logs:ListTagsLogGroup"],
         required_mutation_permissions=["logs:PutRetentionPolicy"],
         remediation_supported=False,
@@ -254,7 +273,10 @@ _REGISTRY: Dict[str, RuleIAMMetadata] = {
         rule_id="opensearch_low_utilization",
         service="opensearch",
         display_name="OpenSearch Domain Utilization Review",
-        description="OpenSearch domain with multi-node configuration; utilization review recommended.",
+        description=(
+            "OpenSearch domain with multi-node configuration; "
+            "utilization review recommended."
+        ),
         required_read_permissions=[
             "es:ListDomainNames",
             "es:DescribeDomains",
@@ -293,17 +315,18 @@ def get_required_permissions(rule_id: str) -> List[str]:
 
 def get_capability_matrix() -> List[Dict]:
     """Return the full capability matrix for the API/frontend."""
-    from typing import Dict as D
     result = []
     for rule in get_all_rules():
-        result.append({
-            "rule_id": rule.rule_id,
-            "service": rule.service,
-            "display_name": rule.display_name,
-            "description": rule.description,
-            "remediation_supported": rule.remediation_supported,
-            "remediation_action": rule.remediation_action,
-            "required_read_permissions": rule.required_read_permissions,
-            "required_mutation_permissions": rule.required_mutation_permissions,
-        })
+        result.append(
+            {
+                "rule_id": rule.rule_id,
+                "service": rule.service,
+                "display_name": rule.display_name,
+                "description": rule.description,
+                "remediation_supported": rule.remediation_supported,
+                "remediation_action": rule.remediation_action,
+                "required_read_permissions": rule.required_read_permissions,
+                "required_mutation_permissions": rule.required_mutation_permissions,
+            }
+        )
     return result

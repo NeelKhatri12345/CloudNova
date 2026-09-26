@@ -4,9 +4,9 @@ Unassociated Elastic IP address rule.
 Detects EIPs that are allocated but not associated with any instance or
 network interface. AWS charges for unassociated EIPs.
 """
+
 from __future__ import annotations
 
-from datetime import date
 from typing import Any, Dict, Optional
 
 from app.schemas.inventory import ResourceType
@@ -44,6 +44,7 @@ class EIPUnassociatedRule:
             return None  # Has associations
 
         from decimal import Decimal
+
         estimated_savings = Decimal(str(_EIP_MONTHLY_COST_USD))
 
         return build_inventory_finding(

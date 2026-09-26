@@ -7,6 +7,7 @@ inventory:
   ECSClusterCollector  → ecs:cluster
   ECSServiceCollector  → ecs:service  (iterates each cluster to list services)
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -70,9 +71,7 @@ class ECSClusterCollector(BaseCollector):
                             )
                         )
                 except Exception as exc:
-                    logger.error(
-                        "ECS describe_clusters batch failed in %s: %s", region, exc
-                    )
+                    logger.error("ECS describe_clusters batch failed in %s: %s", region, exc)
 
         except Exception as exc:
             logger.error("ECS cluster collector failed in %s: %s", region, exc)

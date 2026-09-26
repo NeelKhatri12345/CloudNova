@@ -14,6 +14,7 @@ Requirements covered:
 10. Ensuring no AWS API is called during request creation.
 11. Ensuring the normal validation and execution safety gates remain intact.
 """
+
 import pytest
 from datetime import datetime
 from decimal import Decimal
@@ -23,6 +24,7 @@ from app.models.enums import ApprovalStatus
 from app.services.approval_service import ApprovalService
 from app.services.execution import ExecutionService
 from app.services.execution.validation import ValidationResult
+
 
 def _make_req(id=1, rule_id="ec2_idle_underutilized", status=ApprovalStatus.PENDING):
     req = MagicMock()
@@ -70,7 +72,7 @@ class TestRetestApprovalFlow:
         repo = MagicMock()
         # No active request exists
         repo.get_active_by_resource_and_rule = AsyncMock(return_value=None)
-        
+
         # Mock account lookup
         account = MagicMock()
         account.user_id = 7
@@ -110,10 +112,10 @@ class TestRetestApprovalFlow:
         session = _mock_db_session()
         repo = MagicMock()
         repo.get_active_by_resource_and_rule = AsyncMock(return_value=None)
-        
+
         account = MagicMock()
         account.user_id = 7
-        
+
         new_req = _make_req(id=3, status=ApprovalStatus.PENDING)
         repo.create = AsyncMock(return_value=new_req)
 
@@ -146,10 +148,10 @@ class TestRetestApprovalFlow:
         session = _mock_db_session()
         repo = MagicMock()
         repo.get_active_by_resource_and_rule = AsyncMock(return_value=None)
-        
+
         account = MagicMock()
         account.user_id = 7
-        
+
         new_req = _make_req(id=4, status=ApprovalStatus.PENDING)
         repo.create = AsyncMock(return_value=new_req)
 
@@ -184,7 +186,7 @@ class TestRetestApprovalFlow:
         # Mock active request exists
         active_req = _make_req(id=1, status=ApprovalStatus.PENDING)
         repo.get_active_by_resource_and_rule = AsyncMock(return_value=active_req)
-        
+
         account = MagicMock()
         account.user_id = 7
 
@@ -216,7 +218,9 @@ class TestRetestApprovalFlow:
         session = _mock_db_session()
         svc = ApprovalService(session)
         # Mock account lookup to raise ValueError for different user ownership
-        svc._get_owned_account = AsyncMock(side_effect=ValueError("Access denied to this AWS account"))
+        svc._get_owned_account = AsyncMock(
+            side_effect=ValueError("Access denied to this AWS account")
+        )
 
         with pytest.raises(ValueError, match="Access denied to this AWS account"):
             await svc.create_request(
@@ -244,7 +248,7 @@ class TestRetestApprovalFlow:
         # Mock that a terminal/any request exists
         existing_req = _make_req(id=1, status=ApprovalStatus.EXECUTED)
         repo.get_any_by_resource_and_rule = AsyncMock(return_value=existing_req)
-        
+
         account = MagicMock()
         account.user_id = 7
 
@@ -275,13 +279,13 @@ class TestRetestApprovalFlow:
 
         session = _mock_db_session()
         repo = MagicMock()
-        
+
         previous_req = _make_req(id=1, status=ApprovalStatus.EXECUTED)
         repo.get_active_by_resource_and_rule = AsyncMock(return_value=None)
-        
+
         account = MagicMock()
         account.user_id = 7
-        
+
         new_req = _make_req(id=2, status=ApprovalStatus.PENDING)
         repo.create = AsyncMock(return_value=new_req)
 
@@ -314,10 +318,10 @@ class TestRetestApprovalFlow:
         session = _mock_db_session()
         repo = MagicMock()
         repo.get_active_by_resource_and_rule = AsyncMock(return_value=None)
-        
+
         account = MagicMock()
         account.user_id = 7
-        
+
         new_req = _make_req(id=2, status=ApprovalStatus.PENDING)
         repo.create = AsyncMock(return_value=new_req)
 
@@ -342,6 +346,7 @@ class TestRetestApprovalFlow:
     async def test_new_request_workflows_normal(self):
         # 9. Retested requests can be approved and executed normally
         from app.services.approval_service import _assert_transition
+
         _assert_transition(ApprovalStatus.PENDING, ApprovalStatus.APPROVED)
         _assert_transition(ApprovalStatus.APPROVED, ApprovalStatus.EXECUTING)
 
@@ -356,7 +361,7 @@ class TestRetestApprovalFlow:
         session = _mock_db_session()
         repo = MagicMock()
         repo.get_active_by_resource_and_rule = AsyncMock(return_value=None)
-        
+
         account = MagicMock()
         account.user_id = 7
         new_req = _make_req(id=2, status=ApprovalStatus.PENDING)
@@ -381,15 +386,22 @@ class TestRetestApprovalFlow:
             mock_aws.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
     async def test_validation_and_execution_gates_remain_intact(self, mock_val):
         # 11. Normal validation and execution gates still apply
         mock_val.return_value = ValidationResult(valid=False, reason="Region mismatch")
-        
+
         req = _make_req(id=1, status=ApprovalStatus.EXECUTING)
         mock_session = _mock_db_session()
         svc = ExecutionService(mock_session, dry_run=True)
         res = await svc.execute(req)
-        
+
+        assert res.success is False
+        assert res.action == "validation_failed"
+        res = await svc.execute(req)
+
         assert res.success is False
         assert res.action == "validation_failed"

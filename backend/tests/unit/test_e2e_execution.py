@@ -11,11 +11,11 @@ Coverage:
   - Live-mode safety verification:
     - dry_run=False + ENABLE_AWS_MUTATIONS=False → no mutation, dry-run result returned
     - dry_run=False + ENABLE_AWS_MUTATIONS=True → permitted to call mocked AWS client
-  - Failure-path verification (validation, AccessDenied, ResourceNotFound, InvalidState, throttling, timeout, exceptions, duplicate, already-completed)
-  - Complete API layer tests (POST /approvals, GET /approvals, GET /approvals/{id}, POST /approvals/{id}/approve, POST /approvals/{id}/reject, GET /audit/logs)
+  - Failure-path verification (validation, AccessDenied, throttling, timeout, etc.)
+  - Complete API layer tests (approvals CRUD, approve/reject, audit logs)
   - Enforces isolation/security (returns 403 for other users' requests)
 """
-import asyncio
+
 from datetime import datetime
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -30,13 +30,14 @@ from app.api.approvals import get_approval_service
 from app.api.audit import get_audit_service
 from app.core.auth_deps import get_current_active_user
 from app.services.execution import ExecutionService
-from app.services.execution.result import ExecutionResult
-from app.services.execution.validation import ExecutionValidationService, ValidationResult
+from app.services.execution.validation import ValidationResult
 
 _API = "/api/v1/approvals"
 _API_AUDIT = "/api/v1/audit/logs"
 
 # Helpers
+
+
 def _mock_user(user_id: int = 7):
     user = MagicMock()
     user.id = user_id
@@ -118,10 +119,13 @@ def mock_session():
 # 1. API Flow Verification
 # ===========================================================================
 
+
 class TestE2EAPIFlow:
     def test_post_approval_request_success(self, client):
         svc = MagicMock()
-        svc.create_request = AsyncMock(return_value=_make_req(id=10, rule_id="ec2_idle_underutilized"))
+        svc.create_request = AsyncMock(
+            return_value=_make_req(id=10, rule_id="ec2_idle_underutilized")
+        )
         _wire_approval_response_mocks(svc)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
@@ -156,10 +160,12 @@ class TestE2EAPIFlow:
 
     def test_list_approval_requests(self, client):
         svc = MagicMock()
-        svc.list_requests = AsyncMock(return_value=[
-            _make_req(id=1, rule_id="ebs_gp2_to_gp3"),
-            _make_req(id=2, rule_id="s3_lifecycle_opportunity")
-        ])
+        svc.list_requests = AsyncMock(
+            return_value=[
+                _make_req(id=1, rule_id="ebs_gp2_to_gp3"),
+                _make_req(id=2, rule_id="s3_lifecycle_opportunity"),
+            ]
+        )
         _wire_approval_response_mocks(svc)
         app.dependency_overrides[get_approval_service] = lambda: svc
 
@@ -196,7 +202,9 @@ class TestE2EAPIFlow:
 
     def test_user_isolation_boundary_returns_403(self, client):
         svc = MagicMock()
-        svc.approve_request = AsyncMock(side_effect=ValueError("Access denied to this approval request"))
+        svc.approve_request = AsyncMock(
+            side_effect=ValueError("Access denied to this approval request")
+        )
         app.dependency_overrides[get_approval_service] = lambda: svc
 
         resp = client.post(f"{_API}/999/approve")
@@ -231,6 +239,7 @@ class TestE2EAPIFlow:
 # 2. Dry-Run & Live Safety Gate Verification
 # ===========================================================================
 
+
 class TestDryRunAndLiveSafetyVerification:
     @pytest.fixture(autouse=True)
     def mock_post_execution_verification(self):
@@ -251,8 +260,13 @@ class TestDryRunAndLiveSafetyVerification:
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
-    async def test_dry_run_never_calls_aws_mutation(self, mock_val, mock_get_client, mock_get_settings, mock_session):
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
+    async def test_dry_run_never_calls_aws_mutation(
+        self, mock_val, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_val.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
@@ -270,8 +284,13 @@ class TestDryRunAndLiveSafetyVerification:
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
-    async def test_live_mode_safety_disabled_prevented(self, mock_val, mock_get_client, mock_get_settings, mock_session):
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
+    async def test_live_mode_safety_disabled_prevented(
+        self, mock_val, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_val.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = False
@@ -289,8 +308,13 @@ class TestDryRunAndLiveSafetyVerification:
     @pytest.mark.asyncio
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
-    async def test_live_mode_safety_enabled_permitted(self, mock_val, mock_get_client, mock_get_settings, mock_session):
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
+    async def test_live_mode_safety_enabled_permitted(
+        self, mock_val, mock_get_client, mock_get_settings, mock_session
+    ):
         mock_val.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
@@ -314,11 +338,17 @@ class TestDryRunAndLiveSafetyVerification:
 # 3. Failure-Path Validation & Audit Record Integration
 # ===========================================================================
 
+
 class TestFailurePathsAndAuditLogging:
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
     async def test_validation_failure_persists_as_failed_result(self, mock_val, mock_session):
-        mock_val.return_value = ValidationResult(valid=False, reason="Region mismatch on us-east-1 vs eu-west-1")
+        mock_val.return_value = ValidationResult(
+            valid=False, reason="Region mismatch on us-east-1 vs eu-west-1"
+        )
 
         req = _make_req(id=5, rule_id="ec2_idle_underutilized")
         svc = ExecutionService(mock_session, dry_run=True)
@@ -330,10 +360,15 @@ class TestFailurePathsAndAuditLogging:
         assert res.error == "Region mismatch on us-east-1 vs eu-west-1"
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    async def test_aws_access_denied_mapping(self, mock_get_client, mock_get_settings, mock_val, mock_session):
+    async def test_aws_access_denied_mapping(
+        self, mock_get_client, mock_get_settings, mock_val, mock_session
+    ):
         mock_val.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
@@ -342,7 +377,7 @@ class TestFailurePathsAndAuditLogging:
         mock_ec2 = MagicMock()
         mock_ec2.stop_instances.side_effect = ClientError(
             {"Error": {"Code": "AccessDenied", "Message": "Not authorized to stop instances"}},
-            "StopInstances"
+            "StopInstances",
         )
         mock_get_client.return_value = mock_ec2
 
@@ -356,10 +391,15 @@ class TestFailurePathsAndAuditLogging:
         assert res.details["error_code"] == "AccessDenied"
 
     @pytest.mark.asyncio
-    @patch("app.services.execution.validation.ExecutionValidationService.validate", new_callable=AsyncMock)
+    @patch(
+        "app.services.execution.validation.ExecutionValidationService.validate",
+        new_callable=AsyncMock,
+    )
     @patch("app.services.execution.executors.ec2_idle.get_settings")
     @patch("app.services.execution.executors.ec2_idle.get_aws_client", new_callable=AsyncMock)
-    async def test_aws_throttling_mapping(self, mock_get_client, mock_get_settings, mock_val, mock_session):
+    async def test_aws_throttling_mapping(
+        self, mock_get_client, mock_get_settings, mock_val, mock_session
+    ):
         mock_val.return_value = ValidationResult(valid=True, reason="Succeeded", details={})
         mock_settings = MagicMock()
         mock_settings.ENABLE_AWS_MUTATIONS = True
@@ -368,7 +408,7 @@ class TestFailurePathsAndAuditLogging:
         mock_ec2 = MagicMock()
         mock_ec2.stop_instances.side_effect = ClientError(
             {"Error": {"Code": "RequestLimitExceeded", "Message": "Rate limit exceeded"}},
-            "StopInstances"
+            "StopInstances",
         )
         mock_get_client.return_value = mock_ec2
 

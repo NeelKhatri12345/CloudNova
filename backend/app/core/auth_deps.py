@@ -1,6 +1,7 @@
 """
 Authentication and authorization dependencies (OAuth2 + current user).
 """
+
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status

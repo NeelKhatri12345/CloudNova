@@ -3,6 +3,7 @@ DynamoDB CloudWatch metrics — async API service.
 
 Uses shared CloudWatch helpers from :mod:`cloudwatch_metrics_support`.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -53,10 +54,13 @@ class DynamoDBMetricsService:
         """Fetch CloudWatch metrics for one DynamoDB table."""
         if account is None:
             account = await resolve_metrics_account(
-                self.accounts_repo, user_id, account_id,
+                self.accounts_repo,
+                user_id,
+                account_id,
             )
         if resource is None:
             from fastapi import HTTPException, status
+
             resource = await self.inventory_repo.get_by_resource_id(
                 account.id,
                 resource_id,

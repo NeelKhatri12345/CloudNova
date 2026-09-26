@@ -16,6 +16,7 @@ Run with::
 
     pytest tests/unit/test_cost_api.py -v
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -76,21 +77,15 @@ def _analytics_response(
         end_date=end_date,
         currency="USD",
         total_spend=total_spend,
-        daily_spend=[
-            SpendDataPoint(date=_START, amount=Decimal("40.00"), currency="USD")
-        ],
-        monthly_spend=[
-            MonthlySpendPoint(year=2026, month=7, amount=total_spend, currency="USD")
-        ],
+        daily_spend=[SpendDataPoint(date=_START, amount=Decimal("40.00"), currency="USD")],
+        monthly_spend=[MonthlySpendPoint(year=2026, month=7, amount=total_spend, currency="USD")],
         top_services=[
             RankedEntry(name="Amazon EC2", amount=Decimal("800"), percentage=Decimal("64.84"))
         ],
         top_regions=[
             RankedEntry(name="us-east-1", amount=Decimal("1000"), percentage=Decimal("81.03"))
         ],
-        spend_trend=[
-            TrendDataPoint(date=_START, amount=Decimal("40.00"), currency="USD")
-        ],
+        spend_trend=[TrendDataPoint(date=_START, amount=Decimal("40.00"), currency="USD")],
         month_over_month=None,
     )
 
@@ -158,7 +153,9 @@ def client():
     app.dependency_overrides[_get_cost_sync_service] = lambda: sync_svc
 
     patches = _lifecycle_patches()
-    with patches[0], patches[1], patches[2], patches[3], patches[4], TestClient(app, raise_server_exceptions=True) as c:
+    with patches[0], patches[1], patches[2], patches[3], patches[4], TestClient(
+        app, raise_server_exceptions=True
+    ) as c:
         c._analytics_svc = analytics_svc
         c._sync_svc = sync_svc
         c._user = user
@@ -171,7 +168,9 @@ def client():
 def no_auth_client():
     """TestClient with NO auth override — for testing 401 responses."""
     patches = _lifecycle_patches()
-    with patches[0], patches[1], patches[2], patches[3], patches[4], TestClient(app, raise_server_exceptions=False) as c:
+    with patches[0], patches[1], patches[2], patches[3], patches[4], TestClient(
+        app, raise_server_exceptions=False
+    ) as c:
         yield c
     app.dependency_overrides.clear()
 
@@ -274,6 +273,7 @@ class TestPostSync:
 
     def test_sync_service_404_propagates(self, client):
         from fastapi import HTTPException
+
         client._sync_svc.sync = AsyncMock(
             side_effect=HTTPException(status_code=404, detail="Account not found.")
         )
@@ -282,6 +282,7 @@ class TestPostSync:
 
     def test_sync_service_502_propagates(self, client):
         from fastapi import HTTPException
+
         client._sync_svc.sync = AsyncMock(
             side_effect=HTTPException(status_code=502, detail="CE error.")
         )
@@ -298,7 +299,11 @@ class TestGetSummary:
     def test_summary_success_returns_200(self, client):
         resp = client.get(
             f"{_API}/summary",
-            params={"account_id": _ACCOUNT_ID, "start_date": "2026-07-01", "end_date": "2026-07-31"},
+            params={
+                "account_id": _ACCOUNT_ID,
+                "start_date": "2026-07-01",
+                "end_date": "2026-07-31",
+            },
         )
         assert resp.status_code == 200
 
@@ -331,14 +336,22 @@ class TestGetSummary:
     def test_summary_start_equals_end_returns_422(self, client):
         resp = client.get(
             f"{_API}/summary",
-            params={"account_id": _ACCOUNT_ID, "start_date": "2026-07-01", "end_date": "2026-07-01"},
+            params={
+                "account_id": _ACCOUNT_ID,
+                "start_date": "2026-07-01",
+                "end_date": "2026-07-01",
+            },
         )
         assert resp.status_code == 422
 
     def test_summary_start_after_end_returns_422(self, client):
         resp = client.get(
             f"{_API}/summary",
-            params={"account_id": _ACCOUNT_ID, "start_date": "2026-07-31", "end_date": "2026-07-01"},
+            params={
+                "account_id": _ACCOUNT_ID,
+                "start_date": "2026-07-31",
+                "end_date": "2026-07-01",
+            },
         )
         assert resp.status_code == 422
 
@@ -374,6 +387,7 @@ class TestGetSummary:
 
     def test_summary_service_404_propagates(self, client):
         from fastapi import HTTPException
+
         client._analytics_svc.get_analytics = AsyncMock(
             side_effect=HTTPException(status_code=404, detail="Account not found.")
         )
@@ -412,7 +426,11 @@ class TestGetTrend:
     def test_trend_start_after_end_returns_422(self, client):
         resp = client.get(
             f"{_API}/trend",
-            params={"account_id": _ACCOUNT_ID, "start_date": "2026-08-01", "end_date": "2026-07-01"},
+            params={
+                "account_id": _ACCOUNT_ID,
+                "start_date": "2026-08-01",
+                "end_date": "2026-07-01",
+            },
         )
         assert resp.status_code == 422
 
@@ -468,7 +486,11 @@ class TestGetServices:
     def test_services_start_after_end_returns_422(self, client):
         resp = client.get(
             f"{_API}/services",
-            params={"account_id": _ACCOUNT_ID, "start_date": "2026-08-01", "end_date": "2026-07-01"},
+            params={
+                "account_id": _ACCOUNT_ID,
+                "start_date": "2026-08-01",
+                "end_date": "2026-07-01",
+            },
         )
         assert resp.status_code == 422
 
@@ -500,6 +522,7 @@ class TestGetServices:
 
     def test_services_service_404_propagates(self, client):
         from fastapi import HTTPException
+
         client._analytics_svc.get_analytics = AsyncMock(
             side_effect=HTTPException(status_code=404, detail="Account not found.")
         )
@@ -542,7 +565,11 @@ class TestGetRegions:
     def test_regions_start_after_end_returns_422(self, client):
         resp = client.get(
             f"{_API}/regions",
-            params={"account_id": _ACCOUNT_ID, "start_date": "2026-09-01", "end_date": "2026-08-01"},
+            params={
+                "account_id": _ACCOUNT_ID,
+                "start_date": "2026-09-01",
+                "end_date": "2026-08-01",
+            },
         )
         assert resp.status_code == 422
 
@@ -573,6 +600,7 @@ class TestGetRegions:
 
     def test_regions_service_404_propagates(self, client):
         from fastapi import HTTPException
+
         client._analytics_svc.get_analytics = AsyncMock(
             side_effect=HTTPException(status_code=404, detail="Account not found.")
         )
@@ -668,9 +696,7 @@ class TestRouterMetadata:
     def test_router_prefix_is_cost(self):
         from app.api.cost import router as cost_router
 
-        assert cost_router.prefix == "/cost", (
-            f"Expected prefix '/cost', got '{cost_router.prefix}'"
-        )
+        assert cost_router.prefix == "/cost", f"Expected prefix '/cost', got '{cost_router.prefix}'"
 
     def test_all_five_routes_are_registered(self):
         from app.api.cost import router as cost_router
@@ -679,16 +705,12 @@ class TestRouterMetadata:
         route_paths = {r.path for r in cost_router.routes}
         expected = {"/cost/sync", "/cost/summary", "/cost/trend", "/cost/services", "/cost/regions"}
         missing = expected - route_paths
-        assert not missing, (
-            f"Router is missing routes: {missing}. Registered: {route_paths}"
-        )
+        assert not missing, f"Router is missing routes: {missing}. Registered: {route_paths}"
 
     def test_router_tag_is_costs(self):
         from app.api.cost import router as cost_router
 
-        assert "Costs" in cost_router.tags, (
-            f"Expected tag 'Costs' in {cost_router.tags}"
-        )
+        assert "Costs" in cost_router.tags, f"Expected tag 'Costs' in {cost_router.tags}"
 
     def test_sync_is_post(self):
         from app.api.cost import router as cost_router
@@ -703,6 +725,6 @@ class TestRouterMetadata:
         get_paths = {"/cost/summary", "/cost/trend", "/cost/services", "/cost/regions"}
         for route in cost_router.routes:
             if route.path in get_paths:
-                assert "GET" in route.methods, (
-                    f"Expected GET method on {route.path}, got {route.methods}"
-                )
+                assert (
+                    "GET" in route.methods
+                ), f"Expected GET method on {route.path}, got {route.methods}"

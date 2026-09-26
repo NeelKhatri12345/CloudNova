@@ -22,6 +22,7 @@ Non-goals
 * No AI / ML inference.
 * No recommendations.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict, deque
@@ -87,13 +88,14 @@ class DashboardService:
         # ------------------------------------------------------------------
         accounts = await self.accounts_repo.list_by_user_id(user_id, active_only=True)
 
-        connected = [
-            ConnectedAccount.model_validate(a) for a in accounts
-        ]
+        connected = [ConnectedAccount.model_validate(a) for a in accounts]
 
         logger.info(
             "[dashboard] user=%d accounts=%d window=%s→%s",
-            user_id, len(accounts), start, end,
+            user_id,
+            len(accounts),
+            start,
+            end,
         )
 
         if not accounts:
@@ -121,15 +123,11 @@ class DashboardService:
 
             # Top services — fetch more than _TOP_N so cross-account merge
             # can still produce accurate top-5 after re-ranking.
-            for row in await self.cost_repo.top_services(
-                db_id, start, end, limit=50
-            ):
+            for row in await self.cost_repo.top_services(db_id, start, end, limit=50):
                 service_acc[row[0]] += Decimal(str(row[1]))
 
             # Top regions
-            for row in await self.cost_repo.top_regions(
-                db_id, start, end, limit=50
-            ):
+            for row in await self.cost_repo.top_regions(db_id, start, end, limit=50):
                 region_acc[row[0]] += Decimal(str(row[1]))
 
         # ------------------------------------------------------------------
@@ -140,10 +138,7 @@ class DashboardService:
         # ------------------------------------------------------------------
         # 4. Build typed time-series
         # ------------------------------------------------------------------
-        daily_spend = [
-            SpendDataPoint(date=d, amount=amt)
-            for d, amt in sorted(daily_acc.items())
-        ]
+        daily_spend = [SpendDataPoint(date=d, amount=amt) for d, amt in sorted(daily_acc.items())]
 
         monthly_spend = [
             MonthlySpendPoint(year=yr, month=mo, amount=amt)
@@ -168,7 +163,10 @@ class DashboardService:
 
         logger.info(
             "[dashboard] user=%d total=%s daily_pts=%d monthly_pts=%d",
-            user_id, total_spend, len(daily_spend), len(monthly_spend),
+            user_id,
+            total_spend,
+            len(daily_spend),
+            len(monthly_spend),
         )
 
         return DashboardResponse(
@@ -226,9 +224,7 @@ class DashboardService:
                 rolling_avg = (sum(window) / _ROLLING_WINDOW).quantize(  # type: ignore[arg-type]
                     Decimal("0.0001")
                 )
-            trend.append(
-                TrendDataPoint(date=d, amount=amount, rolling_avg_7d=rolling_avg)
-            )
+            trend.append(TrendDataPoint(date=d, amount=amount, rolling_avg_7d=rolling_avg))
         return trend
 
     @staticmethod

@@ -3,6 +3,7 @@ EC2 CloudWatch metrics — async API service.
 
 Uses shared CloudWatch helpers from :mod:`cloudwatch_metrics_support`.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -54,7 +55,9 @@ class EC2MetricsService:
         """Fetch CloudWatch metrics for one discovered EC2 instance."""
         if account is None:
             account = await resolve_metrics_account(
-                self.accounts_repo, user_id, account_id,
+                self.accounts_repo,
+                user_id,
+                account_id,
             )
         if resource is None:
             resource = await self.inventory_repo.get_by_resource_id(
@@ -96,7 +99,8 @@ class EC2MetricsService:
         )
 
         logger.info(
-            "[ec2-metrics] account=%s instance=%s region=%s records=%d with_data=%s without_data=%s",
+            "[ec2-metrics] account=%s instance=%s region=%s records=%d "
+            "with_data=%s without_data=%s",
             account.aws_account_id,
             resource.resource_id,
             resource.region,

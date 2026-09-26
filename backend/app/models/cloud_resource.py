@@ -4,10 +4,11 @@ CloudResource ORM model – single unified table for every discovered AWS resour
 Replaces the five service-specific resource tables (ec2_resources, rds_resources,
 s3_buckets, lambda_resources, ebs_volumes) and the previous inventory_items table.
 """
+
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -60,11 +61,15 @@ class CloudResource(BaseModel):
     # JSON payload fields
     # ------------------------------------------------------------------
     tags: Mapped[Dict[str, Any]] = mapped_column(
-        JSONB, server_default="{}", nullable=False,
+        JSONB,
+        server_default="{}",
+        nullable=False,
     )
     # Service-specific attributes (instance_type, engine, runtime, etc.)
     resource_metadata: Mapped[Dict[str, Any]] = mapped_column(
-        JSONB, server_default="{}", nullable=False,
+        JSONB,
+        server_default="{}",
+        nullable=False,
     )
 
     # ------------------------------------------------------------------
@@ -72,7 +77,8 @@ class CloudResource(BaseModel):
     # ------------------------------------------------------------------
     # When this resource was first/last discovered by the collector
     discovered_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
+        DateTime(timezone=True),
+        nullable=False,
     )
     # updated_at is inherited from TimestampMixin via BaseModel
 

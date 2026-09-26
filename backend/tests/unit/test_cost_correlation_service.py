@@ -3,6 +3,7 @@ Unit tests for CostCorrelationService.
 
 Uses mocked repositories — no real database or AWS calls.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -113,11 +114,15 @@ class TestRegionalAllocation:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         allocated = [
-            r for r in result.resources
+            r
+            for r in result.resources
             if r.attribution == CostAttributionLevel.SERVICE_REGION_ALLOCATED
         ]
         assert len(allocated) == 2
@@ -157,11 +162,15 @@ class TestRegionalAllocation:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         allocated = [
-            r for r in result.resources
+            r
+            for r in result.resources
             if r.attribution == CostAttributionLevel.SERVICE_REGION_ALLOCATED
         ]
         assert len(allocated) == 2
@@ -198,7 +207,10 @@ class TestGlobalServices:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert len(result.resources) == 1
@@ -235,11 +247,15 @@ class TestGlobalServices:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         allocated = [
-            r for r in result.resources
+            r
+            for r in result.resources
             if r.attribution == CostAttributionLevel.SERVICE_REGION_ALLOCATED
         ]
         assert len(allocated) == 2
@@ -276,7 +292,10 @@ class TestGlobalServices:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert len(result.resources) == 1
@@ -302,7 +321,10 @@ class TestNullCostResources:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert result.resources[0].cost is None
@@ -333,7 +355,10 @@ class TestNullCostResources:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert result.resources[0].cost is None
@@ -362,7 +387,10 @@ class TestNullCostResources:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert result.resources[0].cost is None
@@ -385,7 +413,10 @@ class TestUnmatchedCosts:
         service.inventory_repo.list_by_account = AsyncMock(return_value=[])
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert len(result.unmatched_costs) == 1
@@ -407,7 +438,10 @@ class TestUnmatchedCosts:
         service.inventory_repo.list_by_account = AsyncMock(return_value=[])
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert len(result.unmatched_costs) == 1
@@ -444,7 +478,10 @@ class TestDefaultResourceExclusion:
         )
 
         result = await service.get_correlation(
-            _USER_ID, _ACCOUNT_DB_ID, _START, _END,
+            _USER_ID,
+            _ACCOUNT_DB_ID,
+            _START,
+            _END,
         )
 
         assert result.resources == []

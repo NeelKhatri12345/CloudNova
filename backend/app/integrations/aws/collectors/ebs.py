@@ -1,6 +1,7 @@
 """
 EBS volume collector.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -19,7 +20,9 @@ class EBSCollector(BaseCollector):
         try:
             client = self._get_client(region_name=region)
             volumes = self._paginate(
-                client, "describe_volumes", "Volumes",
+                client,
+                "describe_volumes",
+                "Volumes",
             )
             for vol in volumes:
                 tags = self._tags_to_dict(vol.get("Tags"))
@@ -45,14 +48,10 @@ class EBSCollector(BaseCollector):
                             "availability_zone": vol.get("AvailabilityZone"),
                             "snapshot_id": vol.get("SnapshotId"),
                             "attached_to": (
-                                attachments[0].get("InstanceId")
-                                if attachments
-                                else None
+                                attachments[0].get("InstanceId") if attachments else None
                             ),
                             "attachment_state": (
-                                attachments[0].get("State")
-                                if attachments
-                                else None
+                                attachments[0].get("State") if attachments else None
                             ),
                         },
                     )

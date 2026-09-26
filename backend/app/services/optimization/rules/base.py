@@ -1,6 +1,7 @@
 """
 Shared helpers and base types for optimization rules.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -76,10 +77,7 @@ def sum_metric(
 
 
 def cost_available(record: ResourceIntelligenceRecord) -> bool:
-    return (
-        record.cost_detail.status == DataSourceStatus.AVAILABLE
-        and record.cost is not None
-    )
+    return record.cost_detail.status == DataSourceStatus.AVAILABLE and record.cost is not None
 
 
 def monthly_savings_from_record(
@@ -102,6 +100,7 @@ def _get_iam_meta(rule_id: str):
     """Lazily import IAM registry to avoid circular imports."""
     try:
         from app.services.optimization.iam_permission_registry import get_rule_iam_metadata
+
         return get_rule_iam_metadata(rule_id)
     except Exception:
         return None

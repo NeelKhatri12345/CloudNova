@@ -4,9 +4,10 @@ Old EBS snapshot rule.
 Detects user-owned EBS snapshots older than a configurable threshold.
 EBS snapshot storage is billed at ~$0.05/GB/month.
 """
+
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, Optional
 

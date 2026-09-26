@@ -4,12 +4,18 @@ Configuration Management with Environment-Specific Settings
 Provides secure configuration loading with Pydantic Settings.
 Supports multiple environments: development, testing, production.
 """
+
 import os
 import secrets
 from functools import lru_cache
 from typing import List, Optional, Any, Dict
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, EnvSettingsSource, PydanticBaseSettingsSource, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 from pydantic.fields import FieldInfo
 
 # Fields whose values must reach field_validator as a raw string so the
@@ -37,74 +43,76 @@ class _CommaSeparatedEnvSource(EnvSettingsSource):
 
 class BaseConfig(BaseSettings):
     """Base configuration with common settings"""
-    
+
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        case_sensitive=True,
-        extra="ignore"
+        env_file=".env", env_file_encoding="utf-8", case_sensitive=True, extra="ignore"
     )
-    
+
     # Project Information
     PROJECT_NAME: str = "CloudNova"
     VERSION: str = "1.0.0"
     DESCRIPTION: str = "CloudNova - Production-Ready Monorepo"
     API_V1_PREFIX: str = "/api/v1"
-    
+
     # Environment
     ENVIRONMENT: str = Field(default="development", description="Environment name")
     DEBUG: bool = Field(default=True, description="Debug mode")
-    
+
     # Security
     SECRET_KEY: SecretStr = Field(description="Secret key for JWT tokens")
     ALGORITHM: str = Field(default="HS256", description="JWT algorithm")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=30, description="JWT access token expiry")
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7, description="JWT refresh token expiry")
-    
+
     # Database Configuration
     DATABASE_URL: SecretStr = Field(description="Database connection URL")
     DATABASE_POOL_SIZE: int = Field(default=20, description="Database connection pool size")
     DATABASE_MAX_OVERFLOW: int = Field(default=10, description="Database max overflow connections")
     DATABASE_ECHO: bool = Field(default=False, description="Echo SQL queries")
-    
+
     # Redis Configuration
     REDIS_URL: SecretStr = Field(description="Redis connection URL")
     REDIS_MAX_CONNECTIONS: int = Field(default=10, description="Redis max connections")
     REDIS_SOCKET_TIMEOUT: int = Field(default=5, description="Redis socket timeout")
     REDIS_SOCKET_CONNECT_TIMEOUT: int = Field(default=5, description="Redis connection timeout")
-    
+
     # Logging Configuration
     LOG_LEVEL: str = Field(default="INFO", description="Logging level")
     LOG_FORMAT: str = Field(default="json", description="Log format: json or text")
     LOG_FILE: Optional[str] = Field(default=None, description="Log file path")
-    
+
     # CORS Configuration
     CORS_ORIGINS: List[str] = Field(
         default=["http://localhost:3000", "http://localhost:5173"],
-        description="Allowed CORS origins"
+        description="Allowed CORS origins",
     )
     CORS_ALLOW_CREDENTIALS: bool = Field(default=True, description="Allow CORS credentials")
     CORS_ALLOW_METHODS: List[str] = Field(default=["*"], description="Allowed CORS methods")
     CORS_ALLOW_HEADERS: List[str] = Field(default=["*"], description="Allowed CORS headers")
-    
+
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = Field(default=60, description="Rate limit per minute")
     RATE_LIMIT_BURST: int = Field(default=100, description="Rate limit burst")
-    
+
     # API Configuration
     OPENAPI_URL: Optional[str] = Field(default="/openapi.json", description="OpenAPI JSON URL")
     DOCS_URL: Optional[str] = Field(default="/docs", description="Swagger UI URL")
     REDOC_URL: Optional[str] = Field(default="/redoc", description="ReDoc URL")
-    
+
     # Security Headers
     SECURE_HEADERS: bool = Field(default=True, description="Enable security headers")
-    
+
     # AWS mutations flag for Phase 3 Step 3
-    ENABLE_AWS_MUTATIONS: bool = Field(default=False, description="Enable live AWS optimization execution mutations")
-    
+    ENABLE_AWS_MUTATIONS: bool = Field(
+        default=False, description="Enable live AWS optimization execution mutations"
+    )
+
     # Retest configuration for Phase 3 Step 6
-    ALLOW_APPROVAL_RETEST: bool = Field(default=False, description="Allow creating a new approval request when the previous one is terminal")
-    
+    ALLOW_APPROVAL_RETEST: bool = Field(
+        default=False,
+        description="Allow creating a new approval request when the previous one is terminal",
+    )
+
     # Inventory Scheduler
     INVENTORY_SYNC_ENABLED: bool = Field(
         default=True,
@@ -192,7 +200,7 @@ class BaseConfig(BaseSettings):
     EMAIL_USERNAME: Optional[str] = Field(default=None, description="SMTP username")
     EMAIL_PASSWORD: Optional[SecretStr] = Field(default=None, description="SMTP password")
     EMAIL_USE_TLS: bool = Field(default=True, description="Use TLS for email")
-    
+
     @field_validator("CORS_ORIGINS", "CORS_ALLOW_METHODS", "CORS_ALLOW_HEADERS", mode="before")
     @classmethod
     def parse_cors_list_fields(cls, v: Any) -> List[str]:
@@ -224,7 +232,7 @@ class BaseConfig(BaseSettings):
             dotenv_settings,
             file_secret_settings,
         )
-    
+
     @field_validator("LOG_LEVEL", mode="before")
     @classmethod
     def validate_log_level(cls, v: str) -> str:
@@ -234,7 +242,7 @@ class BaseConfig(BaseSettings):
         if v not in valid_levels:
             raise ValueError(f"Invalid log level. Must be one of: {valid_levels}")
         return v
-    
+
     @field_validator("ENVIRONMENT", mode="before")
     @classmethod
     def validate_environment(cls, v: str) -> str:
@@ -244,15 +252,15 @@ class BaseConfig(BaseSettings):
         if v not in valid_envs:
             raise ValueError(f"Invalid environment. Must be one of: {valid_envs}")
         return v
-    
+
     def get_database_url(self) -> str:
         """Get database URL as string"""
         return self.DATABASE_URL.get_secret_value()
-    
+
     def get_redis_url(self) -> str:
         """Get Redis URL as string"""
         return self.REDIS_URL.get_secret_value()
-    
+
     def get_secret_key(self) -> str:
         """Get secret key as string"""
         return self.SECRET_KEY.get_secret_value()
@@ -260,20 +268,20 @@ class BaseConfig(BaseSettings):
 
 class DevelopmentConfig(BaseConfig):
     """Development environment configuration"""
-    
+
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     LOG_LEVEL: str = "DEBUG"
     DATABASE_ECHO: bool = True
-    
+
     # Development-specific defaults
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://127.0.0.1:3000",
-        "http://127.0.0.1:5173"
+        "http://127.0.0.1:5173",
     ]
-    
+
     # Enable all docs in development
     OPENAPI_URL: str = "/openapi.json"
     DOCS_URL: str = "/docs"
@@ -282,24 +290,24 @@ class DevelopmentConfig(BaseConfig):
 
 class TestingConfig(BaseConfig):
     """Testing environment configuration"""
-    
+
     ENVIRONMENT: str = "testing"
     DEBUG: bool = False
     LOG_LEVEL: str = "WARNING"
     DATABASE_ECHO: bool = False
-    
+
     # Faster settings for tests
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
     DATABASE_POOL_SIZE: int = 5
     DATABASE_MAX_OVERFLOW: int = 5
     REDIS_MAX_CONNECTIONS: int = 5
-    
+
     # Disable rate limiting in tests
     RATE_LIMIT_PER_MINUTE: int = 10000
-    
+
     # Test-specific CORS
     CORS_ORIGINS: List[str] = ["http://testserver"]
-    
+
     # Disable docs in testing
     OPENAPI_URL: Optional[str] = None
     DOCS_URL: Optional[str] = None
@@ -308,39 +316,39 @@ class TestingConfig(BaseConfig):
 
 class StagingConfig(BaseConfig):
     """Staging environment configuration"""
-    
+
     ENVIRONMENT: str = "staging"
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
     DATABASE_ECHO: bool = False
-    
+
     # Production-like settings but with docs enabled
     OPENAPI_URL: str = "/openapi.json"
     DOCS_URL: str = "/docs"
     REDOC_URL: str = "/redoc"
-    
+
     # Tighter rate limits
     RATE_LIMIT_PER_MINUTE: int = 100
 
 
 class ProductionConfig(BaseConfig):
     """Production environment configuration"""
-    
+
     ENVIRONMENT: str = "production"
     DEBUG: bool = False
     LOG_LEVEL: str = "WARNING"
     DATABASE_ECHO: bool = False
     LOG_FORMAT: str = "json"
-    
+
     # Disable docs in production
     OPENAPI_URL: Optional[str] = None
     DOCS_URL: Optional[str] = None
     REDOC_URL: Optional[str] = None
-    
+
     # Production rate limits
     RATE_LIMIT_PER_MINUTE: int = 60
     RATE_LIMIT_BURST: int = 100
-    
+
     # Stricter CORS in production
     CORS_ALLOW_METHODS: List[str] = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
     CORS_ALLOW_HEADERS: List[str] = [
@@ -348,7 +356,7 @@ class ProductionConfig(BaseConfig):
         "Accept-Language",
         "Content-Language",
         "Content-Type",
-        "Authorization"
+        "Authorization",
     ]
 
 
@@ -365,15 +373,17 @@ config_map: Dict[str, type[BaseConfig]] = {
 def get_settings() -> BaseConfig:
     """
     Get application settings based on environment
-    
+
     Returns:
         Configured settings instance for the current environment
     """
     environment = os.getenv("ENVIRONMENT", "development").lower()
-    
+
     if environment not in config_map:
-        raise ValueError(f"Invalid environment: {environment}. Must be one of: {list(config_map.keys())}")
-    
+        raise ValueError(
+            f"Invalid environment: {environment}. Must be one of: {list(config_map.keys())}"
+        )
+
     config_class = config_map[environment]
     return config_class()
 
@@ -381,7 +391,7 @@ def get_settings() -> BaseConfig:
 def generate_secret_key() -> str:
     """
     Generate a secure secret key
-    
+
     Returns:
         URL-safe base64-encoded secret key
     """
@@ -391,10 +401,10 @@ def generate_secret_key() -> str:
 def validate_config(settings: BaseConfig) -> None:
     """
     Validate configuration settings
-    
+
     Args:
         settings: Configuration settings to validate
-        
+
     Raises:
         ValueError: If configuration is invalid
     """
@@ -402,25 +412,25 @@ def validate_config(settings: BaseConfig) -> None:
     secret_key = settings.get_secret_key()
     if not secret_key or len(secret_key) < 32:
         raise ValueError("SECRET_KEY must be at least 32 characters long")
-    
+
     # Validate database URL
     db_url = settings.get_database_url()
     if not db_url:
         raise ValueError("DATABASE_URL is required")
-    
+
     # Validate Redis URL
     redis_url = settings.get_redis_url()
     if not redis_url:
         raise ValueError("REDIS_URL is required")
-    
+
     # Environment-specific validations
     if settings.ENVIRONMENT == "production":
         if settings.DEBUG:
             raise ValueError("DEBUG must be False in production")
-        
+
         if settings.DOCS_URL or settings.REDOC_URL:
             raise ValueError("API docs should be disabled in production")
-        
+
         if "localhost" in settings.CORS_ORIGINS:
             raise ValueError("localhost should not be in CORS origins for production")
 

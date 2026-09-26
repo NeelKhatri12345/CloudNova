@@ -9,6 +9,7 @@ Safety:
 - Does NOT delete any log data.
 - Uses logs:PutRetentionPolicy (non-destructive configuration change).
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -87,7 +88,10 @@ class CloudWatchLogRetentionExecutor(OptimizationExecutor):
                     resource_type=request.resource_type,
                     region=request.region,
                     message=f"Log group '{log_group_name}' not found. May have been deleted.",
-                    details={"log_group_name": log_group_name, "abort_reason": "log_group_not_found"},
+                    details={
+                        "log_group_name": log_group_name,
+                        "abort_reason": "log_group_not_found",
+                    },
                 )
 
             group = matching[0]
@@ -145,6 +149,7 @@ class CloudWatchLogRetentionExecutor(OptimizationExecutor):
             )
         except Exception as exc:
             from app.services.execution.service import normalize_aws_error
+
             err = normalize_aws_error(exc)
             return ExecutionResult(
                 success=False,
@@ -154,6 +159,9 @@ class CloudWatchLogRetentionExecutor(OptimizationExecutor):
                 resource_id=log_group_name,
                 resource_type=request.resource_type,
                 region=request.region,
-                message=f"Failed to set retention on '{log_group_name}': {err.get('message', str(exc))}",
+                message=(
+                    f"Failed to set retention on '{log_group_name}': "
+                    f"{err.get('message', str(exc))}"
+                ),
                 details=err,
             )

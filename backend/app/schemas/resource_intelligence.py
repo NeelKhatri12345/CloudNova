@@ -4,6 +4,7 @@ Resource intelligence schemas — normalized optimization input.
 Combines inventory, cost correlation, and CloudWatch metrics into a single
 record shape suitable for a future Optimization Engine.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime

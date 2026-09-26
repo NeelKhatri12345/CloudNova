@@ -1,6 +1,7 @@
 """
 Unit tests for InventoryService sync_inventory region-scoped and global resource pruning.
 """
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch

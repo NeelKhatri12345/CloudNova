@@ -5,6 +5,7 @@ These models describe how inventory resources relate to Cost Explorer
 service/region cost pools.  They never represent true per-resource CE billing
 unless AWS exposes that dimension (not available in the default sync path).
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -76,7 +77,10 @@ class UnmatchedCostEntry(BaseModel):
     cost: Decimal
     currency: str
     reason: str = Field(
-        description="Why the cost could not be allocated (e.g. no_matching_resources, unmapped_service).",
+        description=(
+            "Why the cost could not be allocated "
+            "(e.g. no_matching_resources, unmapped_service)."
+        ),
     )
 
 

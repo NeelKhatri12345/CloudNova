@@ -5,6 +5,7 @@ Stubs out environment variables required by ``app.core.config`` before any
 application module is imported.  This lets unit tests run without a real
 .env file, database, or Redis connection.
 """
+
 import os
 
 # Must be set BEFORE any app module imports fire.

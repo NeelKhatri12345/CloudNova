@@ -1,6 +1,7 @@
 """
 Pydantic schemas for approvals and audit logs.
 """
+
 from decimal import Decimal
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -17,7 +18,10 @@ class ApprovalRequestCreate(BaseModel):
         ...,
         min_length=1,
         max_length=64,
-        description="Stable rule identifier (e.g., ebs_gp2_to_gp3). Lowercase letters, digits, underscores only.",
+        description=(
+            "Stable rule identifier (e.g., ebs_gp2_to_gp3). "
+            "Lowercase letters, digits, underscores only."
+        ),
     )
     resource_id: str = Field(
         ...,
@@ -57,10 +61,9 @@ class ApprovalRequestCreate(BaseModel):
     @classmethod
     def rule_id_format(cls, v: str) -> str:
         import re
+
         if not re.match(r"^[a-z0-9_]+$", v):
-            raise ValueError(
-                "rule_id must contain only lowercase letters, digits, and underscores"
-            )
+            raise ValueError("rule_id must contain only lowercase letters, digits, and underscores")
         return v
 
     @field_validator("currency")

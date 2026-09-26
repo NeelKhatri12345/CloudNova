@@ -1,11 +1,11 @@
 """
 CloudNova Backend - Main Application Entry Point
 """
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.core.config import get_settings
 from app.core.config_validator import validate_environment_config, ConfigurationError
 from app.core.logging import setup_logging
 from app.core.database import dispose_engine
@@ -50,7 +50,7 @@ app.add_middleware(
 async def startup_event():
     """Application startup event handler"""
     logger.info(f"Starting {settings.PROJECT_NAME} in {settings.ENVIRONMENT} mode")
-    logger.info(f"API Documentation available at: /docs")
+    logger.info("API Documentation available at: /docs")
     await start_scheduler()
     await start_cost_sync_scheduler()
 
@@ -81,7 +81,7 @@ async def global_exception_handler(request, exc):
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     uvicorn.run(
         "app.main:app",
         host="0.0.0.0",

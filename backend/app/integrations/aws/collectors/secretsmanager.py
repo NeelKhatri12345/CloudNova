@@ -1,6 +1,7 @@
 """
 AWS Secrets Manager secret collector.
 """
+
 from typing import List
 
 from app.core.logging import get_logger

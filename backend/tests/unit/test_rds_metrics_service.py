@@ -1,8 +1,8 @@
 """Unit tests for RDSMetricsService."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -95,7 +95,11 @@ class TestRdsDbInstanceMetrics:
             new=AsyncMock(return_value=_raw_rds_metrics()),
         ):
             result = await service.get_db_instance_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _DB_INSTANCE, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _DB_INSTANCE,
+                _START,
+                _END,
             )
 
         assert result.resource_type == ResourceType.RDS_INSTANCE.value
@@ -115,7 +119,11 @@ class TestRdsDbInstanceMetrics:
 
         with pytest.raises(HTTPException) as exc_info:
             await service.get_db_instance_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _DB_INSTANCE, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _DB_INSTANCE,
+                _START,
+                _END,
             )
 
         assert exc_info.value.status_code == 404
@@ -132,7 +140,11 @@ class TestRdsClusterMetrics:
             new=AsyncMock(return_value=_raw_rds_metrics()),
         ):
             result = await service.get_cluster_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _CLUSTER_ID, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _CLUSTER_ID,
+                _START,
+                _END,
             )
 
         assert result.resource_type == ResourceType.RDS_CLUSTER.value
@@ -155,7 +167,11 @@ class TestRdsClusterMetrics:
         ):
             with pytest.raises(HTTPException) as exc_info:
                 await service.get_cluster_metrics(
-                    _USER_ID, _ACCOUNT_DB_ID, _CLUSTER_ID, _START, _END,
+                    _USER_ID,
+                    _ACCOUNT_DB_ID,
+                    _CLUSTER_ID,
+                    _START,
+                    _END,
                 )
 
         assert exc_info.value.status_code == 502

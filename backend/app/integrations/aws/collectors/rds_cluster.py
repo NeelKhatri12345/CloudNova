@@ -5,6 +5,7 @@ Discovers RDS DB Clusters (Aurora MySQL, Aurora PostgreSQL, Aurora Serverless v2
 Multi-AZ DB Clusters). These are distinct from RDS Instances and are only returned
 by describe_db_clusters, NOT describe_db_instances.
 """
+
 from typing import List
 
 from app.core.logging import get_logger

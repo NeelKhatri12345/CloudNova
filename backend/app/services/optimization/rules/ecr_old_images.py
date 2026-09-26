@@ -4,9 +4,10 @@ ECR repository old images rule.
 Detects ECR repositories with old untagged images that may be consuming
 storage unnecessarily.
 """
+
 from __future__ import annotations
 
-from datetime import date, timezone
+from datetime import timezone
 from decimal import Decimal
 from typing import Any, Dict, Optional
 
@@ -101,6 +102,7 @@ class ECROldImagesRule:
             return None
         try:
             from datetime import datetime
+
             if isinstance(oldest_pushed, datetime):
                 dt = oldest_pushed
             else:

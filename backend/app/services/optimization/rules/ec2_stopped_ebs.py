@@ -4,6 +4,7 @@ Stopped EC2 instance with attached EBS volumes rule.
 Detects stopped EC2 instances that still have EBS volumes attached,
 incurring ongoing storage costs.
 """
+
 from __future__ import annotations
 
 from datetime import date

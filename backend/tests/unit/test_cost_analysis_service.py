@@ -3,6 +3,7 @@ Unit tests for CostAnalysisService.
 
 Mocks CostExplorerService via run_blocking — no real AWS or DB calls.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -92,9 +93,7 @@ class TestGetDailyCosts:
             "app.services.cost_analysis_service.run_blocking",
             new=AsyncMock(return_value=report),
         ):
-            result = await service.get_daily_costs(
-                _USER_ID, _ACCOUNT_ID, _START, _END
-            )
+            result = await service.get_daily_costs(_USER_ID, _ACCOUNT_ID, _START, _END)
 
         assert result.aws_account_id == _AWS_ACCOUNT_ID
         assert result.start_date == _START
@@ -126,9 +125,7 @@ class TestGetDailyCosts:
             ),
         ):
             with pytest.raises(HTTPException) as exc_info:
-                await service.get_daily_costs(
-                    _USER_ID, _ACCOUNT_ID, _START, _END
-                )
+                await service.get_daily_costs(_USER_ID, _ACCOUNT_ID, _START, _END)
 
         assert exc_info.value.status_code == 502
         assert "Cost Explorer API error" in exc_info.value.detail
@@ -143,9 +140,7 @@ class TestGetServiceSummary:
             "app.services.cost_analysis_service.run_blocking",
             new=AsyncMock(return_value=report),
         ):
-            result = await service.get_service_summary(
-                _USER_ID, _ACCOUNT_ID, _START, _END
-            )
+            result = await service.get_service_summary(_USER_ID, _ACCOUNT_ID, _START, _END)
 
         assert result.aws_account_id == _AWS_ACCOUNT_ID
         assert result.start_date == _START
@@ -166,9 +161,7 @@ class TestGetServiceSummary:
             "app.services.cost_analysis_service.run_blocking",
             mock_run,
         ):
-            await service.get_service_summary(
-                _USER_ID, _ACCOUNT_ID, _START, _END
-            )
+            await service.get_service_summary(_USER_ID, _ACCOUNT_ID, _START, _END)
 
         # run_blocking wraps inner call — verify CE service was invoked
         assert mock_run.await_count == 1

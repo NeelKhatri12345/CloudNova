@@ -5,6 +5,7 @@ ALL_COLLECTORS    – every collector (regional + global)
 REGIONAL_COLLECTORS – run once per enabled AWS region
 GLOBAL_COLLECTORS   – run once per sync (global AWS services: S3, CloudFront, Route53)
 """
+
 from app.integrations.aws.collectors.base import BaseCollector
 
 # ── Compute ──────────────────────────────────────────────────────────────────
@@ -64,9 +65,9 @@ from app.integrations.aws.collectors.kms import KMSCollector
 # Global collectors — run once per sync (account-wide, not per region)
 # ---------------------------------------------------------------------------
 GLOBAL_COLLECTORS = [
-    S3Collector,          # s3:ListBuckets is global
+    S3Collector,  # s3:ListBuckets is global
     CloudFrontCollector,  # CloudFront is a global service
-    Route53Collector,     # Route53 is a global service
+    Route53Collector,  # Route53 is a global service
 ]
 
 # ---------------------------------------------------------------------------

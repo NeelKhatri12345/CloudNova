@@ -4,6 +4,7 @@ Lambda utilization rules.
 A. Low-invocation Lambda (rarely called functions).
 B. Lambda memory right-sizing opportunity (high memory, short duration).
 """
+
 from __future__ import annotations
 
 from datetime import date

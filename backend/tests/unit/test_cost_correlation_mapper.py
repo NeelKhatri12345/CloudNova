@@ -1,7 +1,7 @@
 """Unit tests for CE ↔ inventory correlation mapping helpers."""
+
 from __future__ import annotations
 
-import pytest
 
 from app.services.cost_correlation_mapper import (
     correlation_bucket_key,

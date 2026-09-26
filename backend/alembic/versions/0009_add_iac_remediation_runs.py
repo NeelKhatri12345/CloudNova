@@ -3,6 +3,7 @@
 Revision ID: 0009
 Revises: 0008
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -53,11 +54,25 @@ def upgrade() -> None:
         sa.Column("error_code", sa.String(length=64), nullable=True),
         sa.Column("error_message", sa.Text(), nullable=True),
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.ForeignKeyConstraint(["approval_request_id"], ["approval_requests.id"], ondelete="CASCADE"),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.ForeignKeyConstraint(
+            ["approval_request_id"], ["approval_requests.id"], ondelete="CASCADE"
+        ),
         sa.ForeignKeyConstraint(["aws_account_id"], ["aws_accounts.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["terraform_binding_id"], ["terraform_bindings.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["terraform_binding_id"], ["terraform_bindings.id"], ondelete="CASCADE"
+        ),
         sa.ForeignKeyConstraint(["initiated_by_user_id"], ["users.id"], ondelete="SET NULL"),
         sa.PrimaryKeyConstraint("id"),
     )
@@ -103,7 +118,11 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_iac_remediation_runs_resource_id"), table_name="iac_remediation_runs")
     op.drop_index(op.f("ix_iac_remediation_runs_rule_id"), table_name="iac_remediation_runs")
     op.drop_index(op.f("ix_iac_remediation_runs_status"), table_name="iac_remediation_runs")
-    op.drop_index(op.f("ix_iac_remediation_runs_terraform_binding_id"), table_name="iac_remediation_runs")
+    op.drop_index(
+        op.f("ix_iac_remediation_runs_terraform_binding_id"), table_name="iac_remediation_runs"
+    )
     op.drop_index(op.f("ix_iac_remediation_runs_aws_account_id"), table_name="iac_remediation_runs")
-    op.drop_index(op.f("ix_iac_remediation_runs_approval_request_id"), table_name="iac_remediation_runs")
+    op.drop_index(
+        op.f("ix_iac_remediation_runs_approval_request_id"), table_name="iac_remediation_runs"
+    )
     op.drop_table("iac_remediation_runs")

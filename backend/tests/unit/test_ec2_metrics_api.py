@@ -1,4 +1,5 @@
 """API-level tests for GET /metrics/ec2/{resource_id}."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -121,9 +122,7 @@ class TestGetEc2MetricsApi:
 
     def test_service_502_propagates(self, client):
         client._metrics_svc.get_instance_metrics = AsyncMock(
-            side_effect=HTTPException(
-                status_code=502, detail="CloudWatch API error: Access denied"
-            )
+            side_effect=HTTPException(status_code=502, detail="CloudWatch API error: Access denied")
         )
         resp = client.get(
             f"{_API}/{_INSTANCE_ID}?account_id={_ACCOUNT_ID}",

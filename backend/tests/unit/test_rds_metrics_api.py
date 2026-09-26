@@ -1,4 +1,5 @@
 """API-level tests for RDS/Aurora CloudWatch metrics endpoints."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -124,9 +125,7 @@ class TestRdsClusterMetricsApi:
 
     def test_service_502_propagates(self, client):
         client._rds_svc.get_cluster_metrics = AsyncMock(
-            side_effect=HTTPException(
-                status_code=502, detail="CloudWatch API error: throttled"
-            )
+            side_effect=HTTPException(status_code=502, detail="CloudWatch API error: throttled")
         )
         resp = client.get(f"{_CLUSTER_API}/{_CLUSTER_ID}?account_id={_ACCOUNT_ID}")
         assert resp.status_code == 502

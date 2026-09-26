@@ -6,6 +6,7 @@ POST /inventory/sync/trigger   – queue a background sync (manual trigger)
 GET  /inventory                – return all persisted resources grouped by service
 GET  /inventory/sync/status    – scheduler health / job list
 """
+
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query, status
@@ -19,7 +20,6 @@ from app.schemas.inventory import (
     GroupedInventoryResponse,
     InventorySyncRequest,
     InventorySyncResponse,
-    ResourceType,
 )
 from app.services.inventory_service import InventoryService
 
@@ -158,11 +158,18 @@ async def get_inventory(
     service: Annotated[InventoryService, Depends(_get_inventory_service)],
     resource_type: Annotated[
         Optional[str],
-        Query(description="Filter to a single resource type string (e.g. 'ec2:instance', 's3:bucket')"),
+        Query(
+            description="Filter to a single resource type string (e.g. 'ec2:instance', 's3:bucket')"
+        ),
     ] = None,
     scope: Annotated[
         Optional[str],
-        Query(description="Resource scope: 'user' (User Resources), 'default' (Default Resources), or 'all' (All Resources). Defaults to 'user'."),
+        Query(
+            description=(
+                "Resource scope: 'user' (User Resources), 'default' (Default Resources), "
+                "or 'all' (All Resources). Defaults to 'user'."
+            ),
+        ),
     ] = None,
     include_default: Annotated[
         Optional[bool],
@@ -184,5 +191,3 @@ async def get_inventory(
         resource_type=resource_type,
         scope=resolved_scope,
     )
-
-

@@ -5,6 +5,7 @@ Only customer-managed keys (KeyManager == "CUSTOMER") are collected.
 AWS-managed and AWS-owned keys are filtered out to avoid noise and
 potential permission errors (many are not accessible via DescribeKey).
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -24,9 +25,7 @@ class KMSCollector(BaseCollector):
             client = self._get_client(region_name=region)
             keys = self._paginate(client, "list_keys", "Keys")
 
-            logger.info(
-                "KMS list_keys returned %d key(s) in %s", len(keys), region
-            )
+            logger.info("KMS list_keys returned %d key(s) in %s", len(keys), region)
 
             for key_stub in keys:
                 key_id = key_stub.get("KeyId", "")
@@ -61,9 +60,7 @@ class KMSCollector(BaseCollector):
                         )
                     )
                 except Exception as exc:
-                    logger.debug(
-                        "KMS describe_key skipped %s in %s: %s", key_id, region, exc
-                    )
+                    logger.debug("KMS describe_key skipped %s in %s: %s", key_id, region, exc)
 
         except Exception as exc:
             logger.error("KMS collector failed in %s: %s", region, exc)

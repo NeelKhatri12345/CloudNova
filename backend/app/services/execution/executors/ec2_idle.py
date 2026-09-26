@@ -4,6 +4,7 @@ Executor for rule: ec2_idle_underutilized
 Dry-run action: stop the EC2 instance.
 Live action: stop the EC2 instance.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -38,7 +39,10 @@ class EC2IdleExecutor(OptimizationExecutor):
             # Dry-run or disabled live mutations mode
             note = ""
             if not dry_run and not settings.ENABLE_AWS_MUTATIONS:
-                note = " (Note: Live execution was requested but is disabled by ENABLE_AWS_MUTATIONS=false settings)"
+                note = (
+                    " (Note: Live execution was requested but is disabled by "
+                    "ENABLE_AWS_MUTATIONS=false settings)"
+                )
 
             message = (
                 f"[DRY RUN] Would stop EC2 instance '{request.resource_id}' "
@@ -60,9 +64,7 @@ class EC2IdleExecutor(OptimizationExecutor):
                     "instance_type": instance_type,
                     "average_cpu_percent": avg_cpu,
                     "would_call": action,
-                    "dry_run_note": (
-                        "StopInstances would be called in live execution if enabled."
-                    ),
+                    "dry_run_note": ("StopInstances would be called in live execution if enabled."),
                 },
             )
 
@@ -70,14 +72,15 @@ class EC2IdleExecutor(OptimizationExecutor):
         try:
             client = await get_aws_client(session, request, "ec2")
             response = client.stop_instances(InstanceIds=[request.resource_id])
-            
+
             stopping_instances = response.get("StoppingInstances", [])
             state_info = stopping_instances[0] if stopping_instances else {}
             current_state = state_info.get("CurrentState", {}).get("Name", "unknown")
             previous_state = state_info.get("PreviousState", {}).get("Name", "unknown")
 
             message = (
-                f"Successfully stopped EC2 instance '{request.resource_id}' in region '{request.region}' "
+                f"Successfully stopped EC2 instance '{request.resource_id}' "
+                f"in region '{request.region}' "
                 f"(Current state: '{current_state}', Previous state: '{previous_state}')."
             )
 

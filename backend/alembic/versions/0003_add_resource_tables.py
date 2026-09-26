@@ -3,6 +3,7 @@
 Revision ID: 0003
 Revises: 0002
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -36,9 +37,7 @@ def _fk_col():
 
 
 def _fk_constraint():
-    return sa.ForeignKeyConstraint(
-        ["aws_account_db_id"], ["aws_accounts.id"], ondelete="CASCADE"
-    )
+    return sa.ForeignKeyConstraint(["aws_account_db_id"], ["aws_accounts.id"], ondelete="CASCADE")
 
 
 def _tags_col():
@@ -256,7 +255,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for table in ("ebs_volumes", "lambda_resources", "s3_buckets", "rds_resources", "ec2_resources"):
+    for table in (
+        "ebs_volumes",
+        "lambda_resources",
+        "s3_buckets",
+        "rds_resources",
+        "ec2_resources",
+    ):
         # Drop unique indexes
         uq_map = {
             "ebs_volumes": "uq_ebs_account_volume",

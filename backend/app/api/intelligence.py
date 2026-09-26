@@ -3,6 +3,7 @@ Resource intelligence API.
 
 GET /intelligence/resources — unified inventory + cost + metrics view.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone

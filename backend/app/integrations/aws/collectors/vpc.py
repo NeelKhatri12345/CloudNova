@@ -4,6 +4,7 @@ VPC, Subnet, and Security Group collectors.
 All three use the EC2 API and share a single module since they are all
 fundamental networking constructs discovered together.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -104,7 +105,8 @@ class SecurityGroupCollector(BaseCollector):
             for sg in groups:
                 tags = self._tags_to_dict(sg.get("Tags"))
                 sg_id = sg["GroupId"]
-                # The default security group created automatically by AWS for every VPC is named "default"
+                # The default security group created automatically by AWS for every VPC is named
+                # "default"
                 is_default = sg.get("GroupName") == "default"
                 resources.append(
                     InventoryResource(
@@ -129,4 +131,3 @@ class SecurityGroupCollector(BaseCollector):
             logger.error("SecurityGroup collector failed in %s: %s", region, exc)
             raise
         return resources
-

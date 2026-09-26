@@ -1,4 +1,5 @@
 """Unit tests for ResourceIntelligenceService."""
+
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -118,9 +119,7 @@ class TestCompleteIntelligence:
         service.inventory_repo.list_by_account = AsyncMock(return_value=[ec2])
 
         correlation = MagicMock()
-        correlation.resources = [
-            _correlated_cost("i-abc", ResourceType.EC2_INSTANCE.value)
-        ]
+        correlation.resources = [_correlated_cost("i-abc", ResourceType.EC2_INSTANCE.value)]
         service.cost_correlation.get_correlation = AsyncMock(return_value=correlation)
         service.ec2_metrics.get_instance_metrics = AsyncMock(
             return_value=_ec2_metrics_response("i-abc")
@@ -201,9 +200,7 @@ class TestMissingMetrics:
         service.inventory_repo.list_by_account = AsyncMock(return_value=[ec2])
 
         correlation = MagicMock()
-        correlation.resources = [
-            _correlated_cost("i-abc", ResourceType.EC2_INSTANCE.value)
-        ]
+        correlation.resources = [_correlated_cost("i-abc", ResourceType.EC2_INSTANCE.value)]
         service.cost_correlation.get_correlation = AsyncMock(return_value=correlation)
         service.ec2_metrics.get_instance_metrics = AsyncMock(
             return_value=EC2MetricsResponse(
@@ -240,9 +237,7 @@ class TestFailedMetrics:
         service.inventory_repo.list_by_account = AsyncMock(return_value=[ec2])
 
         correlation = MagicMock()
-        correlation.resources = [
-            _correlated_cost("i-fail", ResourceType.EC2_INSTANCE.value)
-        ]
+        correlation.resources = [_correlated_cost("i-fail", ResourceType.EC2_INSTANCE.value)]
         service.cost_correlation.get_correlation = AsyncMock(return_value=correlation)
         service.ec2_metrics.get_instance_metrics = AsyncMock(
             side_effect=HTTPException(status_code=502, detail="CloudWatch API error")
@@ -267,9 +262,7 @@ class TestFilters:
     @pytest.mark.asyncio
     async def test_passes_filters_to_inventory_repo(self, service):
         service.inventory_repo.list_by_account = AsyncMock(return_value=[])
-        service.cost_correlation.get_correlation = AsyncMock(
-            return_value=MagicMock(resources=[])
-        )
+        service.cost_correlation.get_correlation = AsyncMock(return_value=MagicMock(resources=[]))
 
         await service.get_resources(
             _USER_ID,
@@ -294,9 +287,7 @@ class TestFilters:
     async def test_excludes_default_resources(self, service):
         default_ec2 = _mock_resource(resource_id="i-default", is_default=True)
         service.inventory_repo.list_by_account = AsyncMock(return_value=[default_ec2])
-        service.cost_correlation.get_correlation = AsyncMock(
-            return_value=MagicMock(resources=[])
-        )
+        service.cost_correlation.get_correlation = AsyncMock(return_value=MagicMock(resources=[]))
 
         result = await service.get_resources(
             _USER_ID,
@@ -329,7 +320,9 @@ class TestMultiResourceAndSessionReuse:
     @pytest.mark.asyncio
     async def test_reuses_session_and_passes_resolved_objects_to_all_resources(self, service):
         ec2 = _mock_resource(resource_id="i-111", resource_type=ResourceType.EC2_INSTANCE.value)
-        ebs = _mock_resource(resource_id="vol-222", resource_type=ResourceType.EBS_VOLUME.value, service="ebs")
+        ebs = _mock_resource(
+            resource_id="vol-222", resource_type=ResourceType.EBS_VOLUME.value, service="ebs"
+        )
         service.inventory_repo.list_by_account = AsyncMock(return_value=[ec2, ebs])
 
         correlation = MagicMock()
@@ -346,7 +339,9 @@ class TestMultiResourceAndSessionReuse:
             return_value=_ec2_metrics_response("vol-222")
         )
 
-        with patch("app.services.resource_intelligence_service.build_shared_fetcher") as mock_build_fetcher:
+        with patch(
+            "app.services.resource_intelligence_service.build_shared_fetcher"
+        ) as mock_build_fetcher:
             dummy_fetcher = MagicMock()
             mock_build_fetcher.return_value = dummy_fetcher
 
@@ -361,8 +356,9 @@ class TestMultiResourceAndSessionReuse:
 
             # Verified: build_shared_fetcher called once for the account
             mock_build_fetcher.assert_called_once()
-            
-            # Verified: both metrics services received the shared_fetcher and pre-resolved account/resource
+
+            # Verified: both metrics services received the shared_fetcher and pre-resolved
+            # account/resource
             ec2_call_kwargs = service.ec2_metrics.get_instance_metrics.call_args.kwargs
             assert ec2_call_kwargs["shared_fetcher"] == dummy_fetcher
             assert ec2_call_kwargs["resource"] == ec2
@@ -381,7 +377,9 @@ class TestFailureIsolation:
     @pytest.mark.asyncio
     async def test_one_resource_failure_does_not_abort_other_resources(self, service):
         ec2_ok = _mock_resource(resource_id="i-good", resource_type=ResourceType.EC2_INSTANCE.value)
-        ec2_fail = _mock_resource(resource_id="i-bad", resource_type=ResourceType.EC2_INSTANCE.value)
+        ec2_fail = _mock_resource(
+            resource_id="i-bad", resource_type=ResourceType.EC2_INSTANCE.value
+        )
         service.inventory_repo.list_by_account = AsyncMock(return_value=[ec2_ok, ec2_fail])
 
         correlation = MagicMock()
@@ -419,7 +417,9 @@ class TestFailureIsolation:
     @pytest.mark.asyncio
     async def test_unhandled_exception_in_one_task_is_isolated(self, service):
         ec2_ok = _mock_resource(resource_id="i-ok", resource_type=ResourceType.EC2_INSTANCE.value)
-        ec2_crash = _mock_resource(resource_id="i-crash", resource_type=ResourceType.EC2_INSTANCE.value)
+        ec2_crash = _mock_resource(
+            resource_id="i-crash", resource_type=ResourceType.EC2_INSTANCE.value
+        )
         service.inventory_repo.list_by_account = AsyncMock(return_value=[ec2_ok, ec2_crash])
 
         correlation = MagicMock()

@@ -1,4 +1,5 @@
 """Audit log action column must fit every AuditAction (schema regression)."""
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock

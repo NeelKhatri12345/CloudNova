@@ -3,12 +3,13 @@ Unit tests for CostExplorerService (business-logic layer).
 
 Mocks CostExplorerIntegration.get_cost_and_usage — no real AWS calls.
 """
+
 from __future__ import annotations
 
 from datetime import date, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Dict, List
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from datetime import datetime

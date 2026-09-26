@@ -1,6 +1,7 @@
 """
 Alembic migration environment (async SQLAlchemy).
 """
+
 import asyncio
 from logging.config import fileConfig
 

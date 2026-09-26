@@ -1,4 +1,5 @@
 """Unit tests for EC2MetricsService."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -92,7 +93,11 @@ class TestGetInstanceMetrics:
             new=AsyncMock(return_value=_raw_metrics_with_cpu()),
         ):
             result = await service.get_instance_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _INSTANCE_ID, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _INSTANCE_ID,
+                _START,
+                _END,
             )
 
         assert result.account_id == _ACCOUNT_DB_ID
@@ -114,7 +119,11 @@ class TestGetInstanceMetrics:
             new=AsyncMock(return_value=_raw_metrics_with_cpu()),
         ):
             result = await service.get_instance_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _INSTANCE_ID, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _INSTANCE_ID,
+                _START,
+                _END,
             )
 
         assert "NetworkIn" in result.metrics_without_data
@@ -126,7 +135,11 @@ class TestGetInstanceMetrics:
 
         with pytest.raises(HTTPException) as exc_info:
             await service.get_instance_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _INSTANCE_ID, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _INSTANCE_ID,
+                _START,
+                _END,
             )
 
         assert exc_info.value.status_code == 404
@@ -145,7 +158,11 @@ class TestGetInstanceMetrics:
         ):
             with pytest.raises(HTTPException) as exc_info:
                 await service.get_instance_metrics(
-                    _USER_ID, _ACCOUNT_DB_ID, _INSTANCE_ID, _START, _END,
+                    _USER_ID,
+                    _ACCOUNT_DB_ID,
+                    _INSTANCE_ID,
+                    _START,
+                    _END,
                 )
 
         assert exc_info.value.status_code == 502

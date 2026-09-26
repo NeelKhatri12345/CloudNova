@@ -9,6 +9,7 @@ PENDING → REJECTED
 
 All other transitions are explicitly forbidden.
 """
+
 import asyncio
 from datetime import datetime
 from typing import Any, Dict, FrozenSet, List, Mapping, Optional
@@ -32,12 +33,12 @@ logger = get_logger(__name__)
 # be rejected with a descriptive error before any database write is attempted.
 # ---------------------------------------------------------------------------
 _VALID_TRANSITIONS: Mapping[ApprovalStatus, FrozenSet[ApprovalStatus]] = {
-    ApprovalStatus.PENDING:    frozenset({ApprovalStatus.APPROVED, ApprovalStatus.REJECTED}),
-    ApprovalStatus.APPROVED:   frozenset({ApprovalStatus.EXECUTING}),
-    ApprovalStatus.EXECUTING:  frozenset({ApprovalStatus.EXECUTED, ApprovalStatus.FAILED}),
-    ApprovalStatus.REJECTED:   frozenset(),
-    ApprovalStatus.EXECUTED:   frozenset(),
-    ApprovalStatus.FAILED:     frozenset(),
+    ApprovalStatus.PENDING: frozenset({ApprovalStatus.APPROVED, ApprovalStatus.REJECTED}),
+    ApprovalStatus.APPROVED: frozenset({ApprovalStatus.EXECUTING}),
+    ApprovalStatus.EXECUTING: frozenset({ApprovalStatus.EXECUTED, ApprovalStatus.FAILED}),
+    ApprovalStatus.REJECTED: frozenset(),
+    ApprovalStatus.EXECUTED: frozenset(),
+    ApprovalStatus.FAILED: frozenset(),
 }
 
 
@@ -54,6 +55,7 @@ def _assert_transition(current: ApprovalStatus, target: ApprovalStatus) -> None:
 # ---------------------------------------------------------------------------
 # Background execution task — delegates to ExecutionService (dry_run=True)
 # ---------------------------------------------------------------------------
+
 
 async def execute_approval_request_background(request_id: int) -> None:
     """Run the execution framework for an approved request.
@@ -81,7 +83,8 @@ async def execute_approval_request_background(request_id: int) -> None:
         if req.status != ApprovalStatus.EXECUTING:
             logger.info(
                 "execute_approval_request_background: request %s already in status '%s', skipping.",
-                request_id, req.status,
+                request_id,
+                req.status,
             )
             return
 
@@ -105,11 +108,14 @@ async def execute_approval_request_background(request_id: int) -> None:
 
         if exec_result.success:
             _assert_transition(req.status, ApprovalStatus.EXECUTED)
-            await repo.update(req.id, {
-                "status": ApprovalStatus.EXECUTED,
-                "execution_result": exec_result.to_dict(),
-            })
-            
+            await repo.update(
+                req.id,
+                {
+                    "status": ApprovalStatus.EXECUTED,
+                    "execution_result": exec_result.to_dict(),
+                },
+            )
+
             audit_details["resulting_status"] = ApprovalStatus.EXECUTED.value
             audit_details["success"] = True
 
@@ -120,16 +126,22 @@ async def execute_approval_request_background(request_id: int) -> None:
                 target_id=req.id,
                 details=audit_details,
             )
-            logger.info("Approval request %s executed successfully (dry_run=%s).",
-                        request_id, exec_result.dry_run)
+            logger.info(
+                "Approval request %s executed successfully (dry_run=%s).",
+                request_id,
+                exec_result.dry_run,
+            )
         else:
             try:
                 _assert_transition(req.status, ApprovalStatus.FAILED)
-                await repo.update(req.id, {
-                    "status": ApprovalStatus.FAILED,
-                    "execution_result": exec_result.to_dict(),
-                })
-                
+                await repo.update(
+                    req.id,
+                    {
+                        "status": ApprovalStatus.FAILED,
+                        "execution_result": exec_result.to_dict(),
+                    },
+                )
+
                 audit_details["resulting_status"] = ApprovalStatus.FAILED.value
                 audit_details["success"] = False
                 audit_details["error"] = exec_result.error
@@ -142,14 +154,13 @@ async def execute_approval_request_background(request_id: int) -> None:
                     details=audit_details,
                 )
             except Exception as inner:  # noqa: BLE001
-                logger.error(
-                    "Failed to mark request %s as FAILED: %s", request_id, inner
-                )
+                logger.error("Failed to mark request %s as FAILED: %s", request_id, inner)
 
 
 # ---------------------------------------------------------------------------
 # Service
 # ---------------------------------------------------------------------------
+
 
 class ApprovalService:
     def __init__(self, session: AsyncSession) -> None:
@@ -164,6 +175,7 @@ class ApprovalService:
     async def _get_owned_account(self, aws_account_id: int, user_id: int):
         """Return the AWSAccount or raise ValueError if not owned by user."""
         from app.repositories.aws_account_repository import AWSAccountRepository
+
         repo = AWSAccountRepository(self.session)
         account = await repo.get_by_id(aws_account_id)
         if not account or account.user_id != user_id:
@@ -187,6 +199,7 @@ class ApprovalService:
             raise ValueError("Approval request not found")
 
         from app.repositories.aws_account_repository import AWSAccountRepository
+
         aws_account_repo = AWSAccountRepository(self.session)
         account = await aws_account_repo.get_by_id(req.aws_account_id)
         if not account or account.user_id != user_id:
@@ -216,6 +229,7 @@ class ApprovalService:
         # Use the executor registry as the single authoritative source so this
         # check stays in sync automatically as executors are added or removed.
         from app.services.execution.service import get_supported_rule_ids
+
         supported = get_supported_rule_ids()
         if rule_id not in supported:
             raise ValueError(
@@ -228,6 +242,7 @@ class ApprovalService:
 
         # Retest configuration rules:
         from app.core.config import get_settings
+
         settings = get_settings()
 
         if not settings.ALLOW_APPROVAL_RETEST:
@@ -243,7 +258,8 @@ class ApprovalService:
                     f"and rule '{rule_id}' (status: {existing.status.value}). Retest is disabled."
                 )
         else:
-            # RETEST IS ENABLED: Only block if there is an active (pending, approved, executing) request
+            # RETEST IS ENABLED: Only block if there is an active (pending, approved, executing)
+            # request
             active = await self.repository.get_active_by_resource_and_rule(
                 aws_account_id=aws_account_id,
                 resource_id=resource_id,
@@ -255,18 +271,20 @@ class ApprovalService:
                     f"and rule '{rule_id}' (status: {active.status.value})"
                 )
 
-        req = await self.repository.create({
-            "aws_account_id": aws_account_id,
-            "requester_id": requester_id,
-            "rule_id": rule_id,
-            "resource_id": resource_id,
-            "resource_type": resource_type,
-            "region": region,
-            "estimated_savings": estimated_savings,
-            "currency": currency,
-            "evidence": evidence,
-            "status": ApprovalStatus.PENDING,
-        })
+        req = await self.repository.create(
+            {
+                "aws_account_id": aws_account_id,
+                "requester_id": requester_id,
+                "rule_id": rule_id,
+                "resource_id": resource_id,
+                "resource_type": resource_type,
+                "region": region,
+                "estimated_savings": estimated_savings,
+                "currency": currency,
+                "evidence": evidence,
+                "status": ApprovalStatus.PENDING,
+            }
+        )
 
         await self.audit_service.log(
             user_id=requester_id,
@@ -328,11 +346,14 @@ class ApprovalService:
         _assert_transition(req.status, ApprovalStatus.APPROVED)
 
         now = datetime.utcnow()
-        req = await self.repository.update(req.id, {
-            "status": ApprovalStatus.APPROVED,
-            "approver_id": approver_id,
-            "approved_at": now,
-        })
+        req = await self.repository.update(
+            req.id,
+            {
+                "status": ApprovalStatus.APPROVED,
+                "approver_id": approver_id,
+                "approved_at": now,
+            },
+        )
         await self.audit_service.log(
             user_id=approver_id,
             action=AuditAction.APPROVE,
@@ -343,9 +364,12 @@ class ApprovalService:
 
         # Transition to EXECUTING (validated by state machine)
         _assert_transition(req.status, ApprovalStatus.EXECUTING)
-        req = await self.repository.update(req.id, {
-            "status": ApprovalStatus.EXECUTING,
-        })
+        req = await self.repository.update(
+            req.id,
+            {
+                "status": ApprovalStatus.EXECUTING,
+            },
+        )
         await self.audit_service.log(
             user_id=approver_id,
             action=AuditAction.EXECUTE_START,
@@ -374,12 +398,15 @@ class ApprovalService:
         _assert_transition(req.status, ApprovalStatus.REJECTED)
 
         now = datetime.utcnow()
-        req = await self.repository.update(req.id, {
-            "status": ApprovalStatus.REJECTED,
-            "approver_id": approver_id,
-            "rejected_at": now,
-            "rejection_reason": reason,
-        })
+        req = await self.repository.update(
+            req.id,
+            {
+                "status": ApprovalStatus.REJECTED,
+                "approver_id": approver_id,
+                "rejected_at": now,
+                "rejection_reason": reason,
+            },
+        )
         await self.audit_service.log(
             user_id=approver_id,
             action=AuditAction.REJECT,

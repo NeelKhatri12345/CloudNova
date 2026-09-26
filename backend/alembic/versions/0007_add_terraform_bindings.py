@@ -4,6 +4,7 @@ Revision ID: 0007
 Revises: 0006
 Create Date: 2026-09-16
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -52,8 +53,18 @@ def upgrade() -> None:
         sa.Column("index_error", sa.Text(), nullable=True),
         sa.Column("indexed_resource_count", sa.Integer(), server_default="0", nullable=False),
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(["aws_account_id"], ["aws_accounts.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("aws_account_id", "name", name="uq_terraform_binding_account_name"),
@@ -77,10 +88,22 @@ def upgrade() -> None:
         sa.Column("workspace_name", sa.String(length=255), nullable=True),
         sa.Column("source", sa.String(length=32), server_default="state", nullable=False),
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(["aws_account_id"], ["aws_accounts.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["terraform_binding_id"], ["terraform_bindings.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["terraform_binding_id"], ["terraform_bindings.id"], ondelete="CASCADE"
+        ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint(
             "terraform_binding_id",
@@ -116,9 +139,16 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_tf_index_account_resource", table_name="terraform_resource_index")
-    op.drop_index(op.f("ix_terraform_resource_index_aws_resource_id"), table_name="terraform_resource_index")
-    op.drop_index(op.f("ix_terraform_resource_index_aws_account_id"), table_name="terraform_resource_index")
-    op.drop_index(op.f("ix_terraform_resource_index_terraform_binding_id"), table_name="terraform_resource_index")
+    op.drop_index(
+        op.f("ix_terraform_resource_index_aws_resource_id"), table_name="terraform_resource_index"
+    )
+    op.drop_index(
+        op.f("ix_terraform_resource_index_aws_account_id"), table_name="terraform_resource_index"
+    )
+    op.drop_index(
+        op.f("ix_terraform_resource_index_terraform_binding_id"),
+        table_name="terraform_resource_index",
+    )
     op.drop_table("terraform_resource_index")
     op.drop_index(op.f("ix_terraform_bindings_aws_account_id"), table_name="terraform_bindings")
     op.drop_table("terraform_bindings")

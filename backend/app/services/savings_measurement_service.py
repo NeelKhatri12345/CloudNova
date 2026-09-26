@@ -4,6 +4,7 @@ SavingsMeasurementService — realized savings from synced Cost Explorer data.
 Compares baseline vs observation windows using existing cost correlation.
 Never treats missing CE data as zero cost.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -31,7 +32,6 @@ from app.schemas.savings import (
     SavingsSummaryResponse,
 )
 from app.services.cost_correlation_mapper import (
-    GLOBAL_INVENTORY_SERVICES,
     map_ce_service_to_inventory,
     regions_match,
 )
@@ -120,7 +120,11 @@ class SavingsMeasurementService:
         account_id: int,
     ) -> SavingsSummaryResponse:
         listing = await self.list_for_account(
-            user_id, account_id, skip=0, limit=500, refresh=True,
+            user_id,
+            account_id,
+            skip=0,
+            limit=500,
+            refresh=True,
         )
         account = await self.accounts_repo.get_by_id_for_user(account_id, user_id)
         estimated_total = Decimal("0")
@@ -170,7 +174,8 @@ class SavingsMeasurementService:
                 detail="Approval request not found.",
             )
         account = await self.accounts_repo.get_by_id_for_user(
-            approval.aws_account_id, user_id,
+            approval.aws_account_id,
+            user_id,
         )
         if account is None:
             raise HTTPException(
@@ -261,7 +266,12 @@ class SavingsMeasurementService:
             }
 
         return await self._measure_with_cost_data(
-            user_id, approval, service, base, windows, today,
+            user_id,
+            approval,
+            service,
+            base,
+            windows,
+            today,
         )
 
     async def _measure_with_cost_data(
@@ -339,7 +349,8 @@ class SavingsMeasurementService:
             }
 
         realized = (baseline.cost - observation.cost).quantize(
-            Decimal("0.0001"), rounding=ROUND_HALF_UP,
+            Decimal("0.0001"),
+            rounding=ROUND_HALF_UP,
         )
         monthly = self._extrapolate_monthly(
             realized,
@@ -383,15 +394,21 @@ class SavingsMeasurementService:
             )
 
         cost_rows = await self.cost_repo.list_all_by_date_range(
-            approval.aws_account_id, start_date, end_date,
+            approval.aws_account_id,
+            start_date,
+            end_date,
         )
         days_with_data = self._count_days_with_pool_data(
-            cost_rows, service, approval.region,
+            cost_rows,
+            service,
+            approval.region,
         )
 
         if force_pool:
             pool_total, currency = self._sum_service_region_pool(
-                cost_rows, service, approval.region,
+                cost_rows,
+                service,
+                approval.region,
             )
             return _WindowCost(
                 cost=pool_total if pool_total is not None else None,
@@ -408,7 +425,10 @@ class SavingsMeasurementService:
 
         if prefer_allocated:
             allocated = await self._allocated_resource_cost(
-                user_id, approval, start_date, end_date,
+                user_id,
+                approval,
+                start_date,
+                end_date,
             )
             if allocated is not None and allocated[0] is not None:
                 return _WindowCost(
@@ -427,7 +447,9 @@ class SavingsMeasurementService:
                 )
 
         pool_total, currency = self._sum_service_region_pool(
-            cost_rows, service, approval.region,
+            cost_rows,
+            service,
+            approval.region,
         )
         return _WindowCost(
             cost=pool_total,
@@ -451,7 +473,10 @@ class SavingsMeasurementService:
     ) -> Optional[Tuple[Decimal, str, str, Optional[str], Optional[str], Optional[int]]]:
         try:
             correlation = await self.correlation_service.get_correlation(
-                user_id, approval.aws_account_id, start_date, end_date,
+                user_id,
+                approval.aws_account_id,
+                start_date,
+                end_date,
             )
         except HTTPException:
             return None

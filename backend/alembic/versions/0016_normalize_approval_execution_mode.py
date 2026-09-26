@@ -7,6 +7,7 @@ Rows backfilled by migration 0015 received lowercase server_default direct_aws.
 ORM inserts before value-based enum binding could persist member names
 (DIRECT_AWS / TERRAFORM_IAC). This migration normalizes only those legacy values.
 """
+
 from typing import Sequence, Union
 
 from alembic import op

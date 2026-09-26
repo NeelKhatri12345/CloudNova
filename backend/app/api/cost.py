@@ -19,6 +19,7 @@ Input validation
   Violation raises HTTP 422 at the route layer (before the service layer).
 * ``top_n``       : optional 1–50 integer for service/region endpoints.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
@@ -98,19 +99,13 @@ async def _date_range(
     start_date: Annotated[
         Optional[date],
         Query(
-            description=(
-                "Inclusive start date (YYYY-MM-DD). "
-                "Defaults to 30 days before today."
-            ),
+            description=("Inclusive start date (YYYY-MM-DD). " "Defaults to 30 days before today."),
         ),
     ] = None,
     end_date: Annotated[
         Optional[date],
         Query(
-            description=(
-                "Inclusive end date (YYYY-MM-DD). "
-                "Defaults to today."
-            ),
+            description=("Inclusive end date (YYYY-MM-DD). " "Defaults to today."),
         ),
     ] = None,
 ) -> Tuple[date, date]:
@@ -126,10 +121,7 @@ async def _date_range(
     if start >= end:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                f"start_date ({start}) must be strictly before "
-                f"end_date ({end})."
-            ),
+            detail=(f"start_date ({start}) must be strictly before " f"end_date ({end})."),
         )
     return start, end
 

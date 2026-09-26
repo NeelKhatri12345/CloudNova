@@ -16,6 +16,7 @@ Design notes
   object containing a flat list of ``DailyServiceRegionCostRecord`` DTOs plus
   a grand total.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -96,9 +97,7 @@ class CostExplorerCollector:
 
         # Cost Explorer only works in us-east-1 — override whatever region was given.
         base_cfg = session_config or AWSSessionConfig()
-        self._session_config = base_cfg.model_copy(
-            update={"region_name": _CE_REGION}
-        )
+        self._session_config = base_cfg.model_copy(update={"region_name": _CE_REGION})
 
         # Lazy-initialised integration so we don't pay for role assumption
         # until the first collect() call.
@@ -172,7 +171,9 @@ class CostExplorerCollector:
             ) from exc
 
         records, total_amount, currency = self._parse_results(
-            raw_pages, aws_account_id, metric,
+            raw_pages,
+            aws_account_id,
+            metric,
         )
 
         logger.info(
@@ -214,12 +215,12 @@ class CostExplorerCollector:
             raise ValueError("start_date and end_date must not be None.")
         if start_date >= end_date:
             raise ValueError(
-                f"start_date ({start_date}) must be strictly before "
-                f"end_date ({end_date})."
+                f"start_date ({start_date}) must be strictly before " f"end_date ({end_date})."
             )
         # CE DAILY data goes back at most 14 months.
         from datetime import datetime, timezone
         from datetime import timedelta as td
+
         fourteen_months_ago = datetime.now(timezone.utc).date() - td(days=427)
         if start_date < fourteen_months_ago:
             raise AWSConfigurationError(
@@ -288,6 +289,7 @@ class CostExplorerCollector:
 # Shared parsing utility (mirrors the one in cost_explorer_service.py
 # to avoid importing from the service layer into the integration layer)
 # ---------------------------------------------------------------------------
+
 
 def _parse_amount_unit(block: dict) -> tuple[Decimal, str]:
     """Parse ``{"Amount": "1.23", "Unit": "USD"}`` → ``(Decimal, str)``."""

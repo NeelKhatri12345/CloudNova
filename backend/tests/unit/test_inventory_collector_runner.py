@@ -1,6 +1,7 @@
 """
 Unit tests for multi-region inventory collection.
 """
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -47,16 +48,35 @@ from app.services.inventory_collector_runner import (
 # All collector classes that must be patched in tests so real AWS calls are
 # never made. Keep this list in sync with ALL_COLLECTORS in the registry.
 _ALL_COLLECTOR_CLASSES = [
-    EC2Collector, EBSCollector,
-    RDSCollector, RDSClusterCollector, ElastiCacheClusterCollector, DynamoDBCollector,
-    LambdaCollector, ECSClusterCollector, ECSServiceCollector, EKSClusterCollector,
-    SNSTopicCollector, SQSQueueCollector,
-    VPCCollector, SubnetCollector, SecurityGroupCollector,
-    ElasticIPCollector, NatGatewayCollector, LoadBalancerCollector,
-    S3Collector, CloudFrontCollector, Route53Collector,
-    SecretsManagerCollector, ACMCollector, KMSCollector,
+    EC2Collector,
+    EBSCollector,
+    RDSCollector,
+    RDSClusterCollector,
+    ElastiCacheClusterCollector,
+    DynamoDBCollector,
+    LambdaCollector,
+    ECSClusterCollector,
+    ECSServiceCollector,
+    EKSClusterCollector,
+    SNSTopicCollector,
+    SQSQueueCollector,
+    VPCCollector,
+    SubnetCollector,
+    SecurityGroupCollector,
+    ElasticIPCollector,
+    NatGatewayCollector,
+    LoadBalancerCollector,
+    S3Collector,
+    CloudFrontCollector,
+    Route53Collector,
+    SecretsManagerCollector,
+    ACMCollector,
+    KMSCollector,
     # New collectors added in multi-service expansion
-    EBSSnapshotCollector, ECRCollector, CloudWatchLogGroupCollector, OpenSearchCollector,
+    EBSSnapshotCollector,
+    ECRCollector,
+    CloudWatchLogGroupCollector,
+    OpenSearchCollector,
 ]
 
 
@@ -92,7 +112,6 @@ def _patch_collectors(ec2_impl):
     finally:
         for p in patches:
             p.stop()
-
 
 
 def test_discover_enabled_regions_filters_opt_in_not_required():
@@ -132,6 +151,7 @@ def test_discover_enabled_regions_falls_back_on_failure():
         )
 
     from app.services.inventory_collector_runner import DEFAULT_FALLBACK_REGIONS
+
     expected = sorted(list(set(DEFAULT_FALLBACK_REGIONS + ["ap-south-1"])))
     assert regions == expected
     assert len(errors) == 1
@@ -261,7 +281,9 @@ def test_collect_account_inventory_lambda_failure_does_not_stop_other_regions():
             ]
         return []
 
-    _empty = lambda self, region: []
+    def _empty(self, region):
+        return []
+
     extra_patches = [
         patch.object(cls, "collect", _empty)
         for cls in _ALL_COLLECTOR_CLASSES
@@ -295,7 +317,9 @@ def test_collect_account_inventory_invokes_lambda_collector_per_region():
         scanned_regions.append(region)
         return []
 
-    _empty = lambda self, region: []
+    def _empty(self, region):
+        return []
+
     extra_patches = [
         patch.object(cls, "collect", _empty)
         for cls in _ALL_COLLECTOR_CLASSES
@@ -339,4 +363,7 @@ def test_successful_regions_by_type_excludes_failed_regions():
         result = collect_account_inventory(account)
 
     assert result.successful_regions_by_type[ResourceType.EC2_INSTANCE.value] == ["us-east-1"]
-    assert result.successful_regions_by_type[ResourceType.RDS_INSTANCE.value] == ["us-east-1", "eu-west-1"]
+    assert result.successful_regions_by_type[ResourceType.RDS_INSTANCE.value] == [
+        "us-east-1",
+        "eu-west-1",
+    ]

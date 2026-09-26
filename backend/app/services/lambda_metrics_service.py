@@ -3,6 +3,7 @@ Lambda CloudWatch metrics — async API service.
 
 Uses shared CloudWatch helpers from :mod:`cloudwatch_metrics_support`.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -54,7 +55,9 @@ class LambdaMetricsService:
         """Fetch CloudWatch metrics for one discovered Lambda function."""
         if account is None:
             account = await resolve_metrics_account(
-                self.accounts_repo, user_id, account_id,
+                self.accounts_repo,
+                user_id,
+                account_id,
             )
         if resource is None:
             resource = await self.inventory_repo.get_by_resource_id(
@@ -97,7 +100,8 @@ class LambdaMetricsService:
         )
 
         logger.info(
-            "[lambda-metrics] account=%s function=%s region=%s records=%d with_data=%s without_data=%s",
+            "[lambda-metrics] account=%s function=%s region=%s records=%d "
+            "with_data=%s without_data=%s",
             account.aws_account_id,
             resource.resource_id,
             resource.region,

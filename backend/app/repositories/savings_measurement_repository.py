@@ -1,6 +1,7 @@
 """
 SavingsMeasurement repository.
 """
+
 from typing import List, Optional
 
 from sqlalchemy import select

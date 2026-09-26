@@ -4,6 +4,7 @@ EBS Snapshot collector.
 Collects user-owned snapshots using ec2:DescribeSnapshots with OwnerIds=['self'].
 Does NOT collect public/AWS-managed snapshots.
 """
+
 from __future__ import annotations
 
 from typing import List
@@ -59,9 +60,12 @@ class EBSSnapshotCollector(BaseCollector):
                             # into resource_metadata, so the optimization rule can
                             # compute accurate snapshot age (discovered_at is always
                             # the last sync time, not the original creation date).
-                            "start_time": snap.get("StartTime").isoformat()
-                            if snap.get("StartTime") and hasattr(snap.get("StartTime"), "isoformat")
-                            else (str(snap.get("StartTime")) if snap.get("StartTime") else None),
+                            "start_time": (
+                                snap.get("StartTime").isoformat()
+                                if snap.get("StartTime")
+                                and hasattr(snap.get("StartTime"), "isoformat")
+                                else (str(snap.get("StartTime")) if snap.get("StartTime") else None)
+                            ),
                         },
                     )
                 )

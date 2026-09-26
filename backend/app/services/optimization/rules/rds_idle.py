@@ -4,6 +4,7 @@ RDS idle / underutilized instance rule.
 Evidence: low CPU + near-zero connections over observation window.
 Both conditions must be met to avoid false positives.
 """
+
 from __future__ import annotations
 
 from datetime import date

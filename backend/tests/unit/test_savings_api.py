@@ -1,4 +1,5 @@
 """API tests for savings measurement endpoints."""
+
 from __future__ import annotations
 
 from decimal import Decimal

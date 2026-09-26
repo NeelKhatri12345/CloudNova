@@ -3,6 +3,7 @@
 Revision ID: 0002
 Revises: 0001
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -77,12 +78,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(
-        "uq_inventory_account_resource", table_name="inventory_items"
-    )
-    op.drop_index(
-        op.f("ix_inventory_items_resource_type"), table_name="inventory_items"
-    )
+    op.drop_index("uq_inventory_account_resource", table_name="inventory_items")
+    op.drop_index(op.f("ix_inventory_items_resource_type"), table_name="inventory_items")
     op.drop_index(
         op.f("ix_inventory_items_aws_account_db_id"),
         table_name="inventory_items",

@@ -4,6 +4,7 @@ Revision ID: 0006
 Revises: d37bddf415af
 Create Date: 2026-09-15
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -65,12 +66,26 @@ def upgrade() -> None:
             nullable=False,
             server_default="awaiting_data",
         ),
-        sa.Column("details", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"),
+        sa.Column(
+            "details", postgresql.JSONB(astext_type=sa.Text()), nullable=False, server_default="{}"
+        ),
         sa.Column("measured_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("id", sa.Integer(), autoincrement=True, nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.ForeignKeyConstraint(["approval_request_id"], ["approval_requests.id"], ondelete="CASCADE"),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.ForeignKeyConstraint(
+            ["approval_request_id"], ["approval_requests.id"], ondelete="CASCADE"
+        ),
         sa.ForeignKeyConstraint(["aws_account_id"], ["aws_accounts.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("approval_request_id", name="uq_savings_measurement_approval_request"),
@@ -102,10 +117,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(op.f("ix_savings_measurements_measurement_status"), table_name="savings_measurements")
+    op.drop_index(
+        op.f("ix_savings_measurements_measurement_status"), table_name="savings_measurements"
+    )
     op.drop_index(op.f("ix_savings_measurements_rule_id"), table_name="savings_measurements")
     op.drop_index(op.f("ix_savings_measurements_aws_account_id"), table_name="savings_measurements")
-    op.drop_index(op.f("ix_savings_measurements_approval_request_id"), table_name="savings_measurements")
+    op.drop_index(
+        op.f("ix_savings_measurements_approval_request_id"), table_name="savings_measurements"
+    )
     op.drop_table("savings_measurements")
     op.execute("DROP TYPE IF EXISTS savings_measurement_basis")
     op.execute("DROP TYPE IF EXISTS savings_measurement_status")

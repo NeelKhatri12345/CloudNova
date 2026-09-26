@@ -31,11 +31,12 @@ SQL optimisations applied
     division safe when no rows exist.  Percentages are rounded to two decimal
     places in Python after retrieval to keep the SQL simple and portable.
 """
+
 from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import List, NamedTuple, Optional
+from typing import List, NamedTuple
 
 from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -125,9 +126,7 @@ class CostAnalyticsRepository:
 
         Complexity: ``O(rows_in_window)`` — single aggregate scan.
         """
-        stmt = select(
-            func.coalesce(func.sum(CostRecord.amount), 0)
-        ).where(
+        stmt = select(func.coalesce(func.sum(CostRecord.amount), 0)).where(
             CostRecord.aws_account_id == account_db_id,
             CostRecord.usage_date >= start_date,
             CostRecord.usage_date <= end_date,
@@ -137,7 +136,10 @@ class CostAnalyticsRepository:
         value = Decimal(str(raw))
         logger.debug(
             "total_cost account_db_id=%d window=%s→%s → %s",
-            account_db_id, start_date, end_date, value,
+            account_db_id,
+            start_date,
+            end_date,
+            value,
         )
         return value
 
@@ -183,7 +185,10 @@ class CostAnalyticsRepository:
         ]
         logger.debug(
             "daily_trend account_db_id=%d window=%s→%s → %d rows",
-            account_db_id, start_date, end_date, len(rows),
+            account_db_id,
+            start_date,
+            end_date,
+            len(rows),
         )
         return rows
 
@@ -232,7 +237,10 @@ class CostAnalyticsRepository:
         ]
         logger.debug(
             "monthly_trend account_db_id=%d window=%s→%s → %d months",
-            account_db_id, start_date, end_date, len(rows),
+            account_db_id,
+            start_date,
+            end_date,
+            len(rows),
         )
         return rows
 
@@ -268,7 +276,9 @@ class CostAnalyticsRepository:
             limit: Maximum number of services to return.  Defaults to 10.
         """
         return await self._breakdown(
-            account_db_id, start_date, end_date,
+            account_db_id,
+            start_date,
+            end_date,
             group_col=CostRecord.service_name,
             limit=limit,
         )
@@ -295,7 +305,9 @@ class CostAnalyticsRepository:
             limit: Maximum number of regions to return.  Defaults to 10.
         """
         return await self._breakdown(
-            account_db_id, start_date, end_date,
+            account_db_id,
+            start_date,
+            end_date,
             group_col=CostRecord.region,
             limit=limit,
         )
@@ -332,9 +344,7 @@ class CostAnalyticsRepository:
 
         group_total = func.sum(CostRecord.amount).label("group_total")
         # NULLIF prevents division by zero; result is NULL when grand == 0
-        pct_expr = (
-            group_total / func.nullif(grand_total_sq, 0) * 100
-        ).label("pct")
+        pct_expr = (group_total / func.nullif(grand_total_sq, 0) * 100).label("pct")
 
         stmt = (
             select(group_col, group_total, pct_expr)
@@ -354,9 +364,7 @@ class CostAnalyticsRepository:
                 name=str(row[0]),
                 total_amount=Decimal(str(row[1])),
                 percentage=(
-                    Decimal(str(row[2])).quantize(_PCT_PLACES)
-                    if row[2] is not None
-                    else _ZERO
+                    Decimal(str(row[2])).quantize(_PCT_PLACES) if row[2] is not None else _ZERO
                 ),
             )
             for row in result.all()
@@ -364,6 +372,9 @@ class CostAnalyticsRepository:
         logger.debug(
             "_breakdown group_col=%s account_db_id=%d window=%s→%s → %d rows",
             getattr(group_col, "key", group_col),
-            account_db_id, start_date, end_date, len(rows),
+            account_db_id,
+            start_date,
+            end_date,
+            len(rows),
         )
         return rows

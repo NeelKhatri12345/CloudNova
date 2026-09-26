@@ -24,10 +24,11 @@ Design notes
   background scheduler.
 * Does NOT import or modify the inventory scheduler module.
 """
+
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from enum import Enum
 from typing import Dict, List, Optional
@@ -69,10 +70,10 @@ COST_SYNC_JOB_PREFIX = "cost_sync"
 class CostSyncStatus(str, Enum):
     """Lifecycle states for a single account's cost sync."""
 
-    PENDING = "pending"    # registered but not yet run
-    RUNNING = "running"    # sync in progress
-    SUCCESS = "success"    # last sync completed without error
-    FAILED = "failed"      # last sync ended with an error (may be retrying)
+    PENDING = "pending"  # registered but not yet run
+    RUNNING = "running"  # sync in progress
+    SUCCESS = "success"  # last sync completed without error
+    FAILED = "failed"  # last sync ended with an error (may be retrying)
 
 
 @dataclass
@@ -89,15 +90,15 @@ class CostSyncState:
     status: CostSyncStatus = CostSyncStatus.PENDING
 
     # Timestamps
-    last_sync_at: Optional[datetime] = None       # when the last sync *started*
-    last_success_at: Optional[datetime] = None    # when the last sync *succeeded*
+    last_sync_at: Optional[datetime] = None  # when the last sync *started*
+    last_success_at: Optional[datetime] = None  # when the last sync *succeeded*
 
     # Error info
     last_error: Optional[str] = None
 
     # Counters
-    sync_count: int = 0             # total successful syncs
-    fail_count: int = 0             # total failed attempts (all time)
+    sync_count: int = 0  # total successful syncs
+    fail_count: int = 0  # total failed attempts (all time)
     consecutive_failures: int = 0  # resets to 0 on each success
 
 
@@ -117,8 +118,8 @@ def get_cost_scheduler() -> AsyncIOScheduler:
     if _cost_scheduler is None:
         _cost_scheduler = AsyncIOScheduler(
             job_defaults={
-                "coalesce": True,           # merge missed runs
-                "max_instances": 1,         # no parallel executions of the same job
+                "coalesce": True,  # merge missed runs
+                "max_instances": 1,  # no parallel executions of the same job
                 "misfire_grace_time": 600,  # 10-minute grace window for misfires
             }
         )
@@ -216,9 +217,7 @@ def get_cost_sync_scheduler_status() -> dict:
         {
             "id": job.id,
             "name": job.name,
-            "next_run": (
-                job.next_run_time.isoformat() if job.next_run_time else None
-            ),
+            "next_run": (job.next_run_time.isoformat() if job.next_run_time else None),
             "trigger": str(job.trigger),
         }
         for job in scheduler.get_jobs()
@@ -227,13 +226,9 @@ def get_cost_sync_scheduler_status() -> dict:
         acct_id: {
             "aws_account_id": state.aws_account_id,
             "status": state.status.value,
-            "last_sync_at": (
-                state.last_sync_at.isoformat() if state.last_sync_at else None
-            ),
+            "last_sync_at": (state.last_sync_at.isoformat() if state.last_sync_at else None),
             "last_success_at": (
-                state.last_success_at.isoformat()
-                if state.last_success_at
-                else None
+                state.last_success_at.isoformat() if state.last_success_at else None
             ),
             "last_error": state.last_error,
             "sync_count": state.sync_count,
@@ -266,9 +261,7 @@ async def _sync_all_accounts_cost() -> None:
         logger.info("[cost-scheduler] No active accounts found — nothing to sync")
         return
 
-    logger.info(
-        "[cost-scheduler] Found %d active account(s) to sync", len(account_ids)
-    )
+    logger.info("[cost-scheduler] Found %d active account(s) to sync", len(account_ids))
 
     succeeded = failed = 0
     for account_db_id in account_ids:
@@ -279,8 +272,7 @@ async def _sync_all_accounts_cost() -> None:
             failed += 1
 
     logger.info(
-        "[cost-scheduler] Scheduled cost sync complete: "
-        "%d succeeded, %d failed out of %d",
+        "[cost-scheduler] Scheduled cost sync complete: " "%d succeeded, %d failed out of %d",
         succeeded,
         failed,
         len(account_ids),
@@ -307,13 +299,10 @@ async def _sync_single_account_cost(account_db_id: int) -> bool:
     for attempt in range(1, max_retries + 2):  # 1 .. max_retries + 1
         try:
             async with AsyncSessionLocal() as session:
-                account: Optional[AWSAccount] = await session.get(
-                    AWSAccount, account_db_id
-                )
+                account: Optional[AWSAccount] = await session.get(AWSAccount, account_db_id)
                 if account is None or not account.is_active:
                     logger.warning(
-                        "[cost-scheduler] Account db_id=%d not found or inactive"
-                        " — skipping",
+                        "[cost-scheduler] Account db_id=%d not found or inactive" " — skipping",
                         account_db_id,
                     )
                     return True  # not an error; nothing to do
@@ -329,8 +318,7 @@ async def _sync_single_account_cost(account_db_id: int) -> bool:
                 state.last_sync_at = datetime.now(timezone.utc)
 
                 logger.info(
-                    "[cost-scheduler] Syncing account %s (db_id=%d) "
-                    "attempt %d/%d",
+                    "[cost-scheduler] Syncing account %s (db_id=%d) " "attempt %d/%d",
                     account.aws_account_id,
                     account_db_id,
                     attempt,
@@ -365,8 +353,7 @@ async def _sync_single_account_cost(account_db_id: int) -> bool:
                 _SYNC_STATE[account_db_id].last_error = str(exc)
 
             logger.error(
-                "[cost-scheduler] Cost sync failed for account db_id=%d "
-                "(attempt %d/%d): %s",
+                "[cost-scheduler] Cost sync failed for account db_id=%d " "(attempt %d/%d): %s",
                 account_db_id,
                 attempt,
                 max_retries + 1,
@@ -383,8 +370,7 @@ async def _sync_single_account_cost(account_db_id: int) -> bool:
                 await asyncio.sleep(retry_delay)
             else:
                 logger.error(
-                    "[cost-scheduler] All %d retries exhausted for account"
-                    " db_id=%d",
+                    "[cost-scheduler] All %d retries exhausted for account" " db_id=%d",
                     max_retries + 1,
                     account_db_id,
                 )
@@ -450,9 +436,7 @@ async def _run_cost_sync_for_account(
     ]
 
     cost_repo = CostRecordRepository(session)
-    imported, updated, skipped = await cost_repo.batch_upsert(
-        rows, CostGranularity.DAILY
-    )
+    imported, updated, skipped = await cost_repo.batch_upsert(rows, CostGranularity.DAILY)
     await session.commit()
 
     logger.info(

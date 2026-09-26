@@ -7,9 +7,9 @@ B. Log groups with very long retention periods where shorter may be sufficient.
 CloudWatch Logs retention is safe to set via logs:PutRetentionPolicy
 after human approval.
 """
+
 from __future__ import annotations
 
-from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, Optional
 
@@ -55,7 +55,7 @@ class CloudWatchLogRetentionNotSetRule:
         if stored_bytes < _MIN_STORED_BYTES_THRESHOLD:
             return None  # Empty or tiny log group — not worth flagging
 
-        stored_gb = metadata.get("stored_gb", stored_bytes / (1024 ** 3))
+        stored_gb = metadata.get("stored_gb", stored_bytes / (1024**3))
         estimated_cost = float(stored_gb) * float(_CW_LOGS_COST_PER_GB)
 
         severity = FindingSeverity.MEDIUM
@@ -122,7 +122,7 @@ class CloudWatchLogRetentionExcessiveRule:
         if stored_bytes < _MIN_STORED_BYTES_THRESHOLD:
             return None
 
-        stored_gb = metadata.get("stored_gb", stored_bytes / (1024 ** 3))
+        stored_gb = metadata.get("stored_gb", stored_bytes / (1024**3))
         # Very rough savings estimate: stored data would decrease with shorter retention
         # Cannot be precise without knowing ingestion rate; use null
         return build_inventory_finding(
@@ -138,7 +138,8 @@ class CloudWatchLogRetentionExcessiveRule:
             reason=(
                 f"Log group '{resource_id}' has a {retention_days}-day retention policy "
                 f"(threshold: {_EXCESSIVE_RETENTION_DAYS} days). "
-                f"Storing {round(stored_gb, 2)} GB for {retention_days} days may exceed compliance needs."
+                f"Storing {round(stored_gb, 2)} GB for {retention_days} days may "
+                f"exceed compliance needs."
             ),
             evidence={
                 "retention_in_days": retention_days,

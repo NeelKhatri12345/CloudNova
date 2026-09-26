@@ -16,13 +16,13 @@ Rules covered:
   - EBSOldSnapshotRule
   - IAMPermissionRegistry
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime, timezone, timedelta
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-import pytest
 
 from app.schemas.inventory import ResourceType
 from app.schemas.optimization import FindingConfidence, FindingSeverity
@@ -68,7 +68,12 @@ _COST_END = date(2026, 7, 31)
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _metric_points(name: str, values: List[float], statistic: str = "Average") -> List[IntelligenceMetricPoint]:
+
+def _metric_points(
+    name: str,
+    values: List[float],
+    statistic: str = "Average",
+) -> List[IntelligenceMetricPoint]:
     base = datetime(2026, 7, 1, tzinfo=timezone.utc)
     return [
         IntelligenceMetricPoint(
@@ -103,11 +108,16 @@ def _unsupported_metrics() -> ResourceMetricsIntelligence:
 def _cost_intel(cost: Optional[Decimal] = None) -> ResourceCostIntelligence:
     from app.schemas.cost_correlation import CostAttributionLevel
     from app.schemas.resource_intelligence import ResourceCostIntelligence
+
     return ResourceCostIntelligence(
         status=DataSourceStatus.AVAILABLE,
         cost=cost,
         currency="USD" if cost is not None else None,
-        attribution=CostAttributionLevel.SERVICE_REGION_ALLOCATED if cost is not None else CostAttributionLevel.NONE,
+        attribution=(
+            CostAttributionLevel.SERVICE_REGION_ALLOCATED
+            if cost is not None
+            else CostAttributionLevel.NONE
+        ),
     )
 
 
@@ -122,6 +132,7 @@ def _intel_record(
     cost: Optional[Decimal] = None,
 ) -> ResourceIntelligenceRecord:
     from app.schemas.cost_correlation import CostAttributionLevel
+
     return ResourceIntelligenceRecord(
         account_id=_ACCOUNT_DB_ID,
         aws_account_id=_AWS_ACCOUNT_ID,
@@ -142,6 +153,7 @@ def _intel_record(
 # ---------------------------------------------------------------------------
 # EC2 Stopped with EBS
 # ---------------------------------------------------------------------------
+
 
 class TestEc2StoppedWithEbsRule:
     rule = Ec2StoppedWithEbsRule()
@@ -184,13 +196,18 @@ class TestEc2StoppedWithEbsRule:
 # RDS Idle
 # ---------------------------------------------------------------------------
 
+
 class TestRdsIdleRule:
     rule = RdsIdleRule()
 
-    def _rds_record(self, cpu_values: List[float], conn_values: List[float], status: str = "available") -> ResourceIntelligenceRecord:
-        points = (
-            _metric_points("CPUUtilization", cpu_values)
-            + _metric_points("DatabaseConnections", conn_values, statistic="Average")
+    def _rds_record(
+        self,
+        cpu_values: List[float],
+        conn_values: List[float],
+        status: str = "available",
+    ) -> ResourceIntelligenceRecord:
+        points = _metric_points("CPUUtilization", cpu_values) + _metric_points(
+            "DatabaseConnections", conn_values, statistic="Average"
         )
         return _intel_record(
             resource_type=ResourceType.RDS_INSTANCE.value,
@@ -201,7 +218,9 @@ class TestRdsIdleRule:
         )
 
     def test_idle_rds_flagged(self):
-        record = self._rds_record([2.0, 1.5, 2.1, 1.8, 2.3, 1.9, 2.0, 1.7], [0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0])
+        record = self._rds_record(
+            [2.0, 1.5, 2.1, 1.8, 2.3, 1.9, 2.0, 1.7], [0.0, 0.0, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0]
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is not None
         assert finding.rule_id == "rds_idle"
@@ -209,12 +228,17 @@ class TestRdsIdleRule:
         assert finding.confidence == FindingConfidence.HIGH
 
     def test_active_rds_not_flagged(self):
-        record = self._rds_record([40.0, 35.0, 45.0, 38.0, 42.0, 36.0, 44.0, 39.0], [10.0, 12.0, 8.0, 11.0, 9.0, 13.0, 10.0, 11.0])
+        record = self._rds_record(
+            [40.0, 35.0, 45.0, 38.0, 42.0, 36.0, 44.0, 39.0],
+            [10.0, 12.0, 8.0, 11.0, 9.0, 13.0, 10.0, 11.0],
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is None
 
     def test_low_cpu_but_active_connections_not_flagged(self):
-        record = self._rds_record([2.0, 1.5, 2.1, 1.8, 2.3, 1.9, 2.0, 1.7], [5.0, 6.0, 4.0, 7.0, 5.0, 6.0, 5.0, 5.0])
+        record = self._rds_record(
+            [2.0, 1.5, 2.1, 1.8, 2.3, 1.9, 2.0, 1.7], [5.0, 6.0, 4.0, 7.0, 5.0, 6.0, 5.0, 5.0]
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is None
 
@@ -239,13 +263,17 @@ class TestRdsIdleRule:
 # Aurora Idle
 # ---------------------------------------------------------------------------
 
+
 class TestAuroraIdleRule:
     rule = AuroraIdleRule()
 
-    def _aurora_record(self, cpu_values: List[float], conn_values: List[float]) -> ResourceIntelligenceRecord:
-        points = (
-            _metric_points("CPUUtilization", cpu_values)
-            + _metric_points("DatabaseConnections", conn_values, statistic="Average")
+    def _aurora_record(
+        self,
+        cpu_values: List[float],
+        conn_values: List[float],
+    ) -> ResourceIntelligenceRecord:
+        points = _metric_points("CPUUtilization", cpu_values) + _metric_points(
+            "DatabaseConnections", conn_values, statistic="Average"
         )
         return _intel_record(
             resource_type=ResourceType.RDS_CLUSTER.value,
@@ -257,13 +285,18 @@ class TestAuroraIdleRule:
         )
 
     def test_idle_aurora_flagged(self):
-        record = self._aurora_record([2.0, 1.5, 2.1, 1.8, 2.3, 1.9, 2.0, 1.7], [0.0, 0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0])
+        record = self._aurora_record(
+            [2.0, 1.5, 2.1, 1.8, 2.3, 1.9, 2.0, 1.7], [0.0, 0.1, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0]
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is not None
         assert finding.rule_id == "aurora_idle"
 
     def test_active_aurora_not_flagged(self):
-        record = self._aurora_record([50.0, 45.0, 55.0, 48.0, 52.0, 46.0, 54.0, 49.0], [20.0, 25.0, 18.0, 22.0, 19.0, 24.0, 20.0, 21.0])
+        record = self._aurora_record(
+            [50.0, 45.0, 55.0, 48.0, 52.0, 46.0, 54.0, 49.0],
+            [20.0, 25.0, 18.0, 22.0, 19.0, 24.0, 20.0, 21.0],
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is None
 
@@ -282,6 +315,7 @@ class TestAuroraIdleRule:
 # ---------------------------------------------------------------------------
 # Lambda Low Invocation
 # ---------------------------------------------------------------------------
+
 
 class TestLambdaLowInvocationRule:
     rule = LambdaLowInvocationRule()
@@ -322,10 +356,16 @@ class TestLambdaLowInvocationRule:
 # Lambda Memory Rightsizing
 # ---------------------------------------------------------------------------
 
+
 class TestLambdaMemoryRightsizingRule:
     rule = LambdaMemoryRightsizingRule()
 
-    def _lambda_record_with_duration(self, memory_mb: int, invocations: float, avg_duration: float) -> ResourceIntelligenceRecord:
+    def _lambda_record_with_duration(
+        self,
+        memory_mb: int,
+        invocations: float,
+        avg_duration: float,
+    ) -> ResourceIntelligenceRecord:
         inv_points = _metric_points("Invocations", [invocations] * 8, statistic="Sum")
         dur_points = _metric_points("Duration", [avg_duration] * 8, statistic="Average")
         return _intel_record(
@@ -336,18 +376,24 @@ class TestLambdaMemoryRightsizingRule:
         )
 
     def test_high_memory_short_duration_flagged(self):
-        record = self._lambda_record_with_duration(memory_mb=1024, invocations=100.0, avg_duration=50.0)
+        record = self._lambda_record_with_duration(
+            memory_mb=1024, invocations=100.0, avg_duration=50.0
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is not None
         assert finding.rule_id == "lambda_memory_rightsizing"
 
     def test_low_memory_not_flagged(self):
-        record = self._lambda_record_with_duration(memory_mb=128, invocations=100.0, avg_duration=50.0)
+        record = self._lambda_record_with_duration(
+            memory_mb=128, invocations=100.0, avg_duration=50.0
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is None  # < 512 MB threshold
 
     def test_long_duration_not_flagged(self):
-        record = self._lambda_record_with_duration(memory_mb=1024, invocations=100.0, avg_duration=5000.0)
+        record = self._lambda_record_with_duration(
+            memory_mb=1024, invocations=100.0, avg_duration=5000.0
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is None
 
@@ -356,12 +402,22 @@ class TestLambdaMemoryRightsizingRule:
 # DynamoDB Overprovisioned
 # ---------------------------------------------------------------------------
 
+
 class TestDynamoDBOverprovisionedRule:
     rule = DynamoDBOverprovisionedRule()
 
-    def _dynamo_record(self, read_cap: int, write_cap: int, consumed_read: float, consumed_write: float, billing_mode: str = "PROVISIONED") -> ResourceIntelligenceRecord:
+    def _dynamo_record(
+        self,
+        read_cap: int,
+        write_cap: int,
+        consumed_read: float,
+        consumed_write: float,
+        billing_mode: str = "PROVISIONED",
+    ) -> ResourceIntelligenceRecord:
         read_pts = _metric_points("ConsumedReadCapacityUnits", [consumed_read] * 8, statistic="Sum")
-        write_pts = _metric_points("ConsumedWriteCapacityUnits", [consumed_write] * 8, statistic="Sum")
+        write_pts = _metric_points(
+            "ConsumedWriteCapacityUnits", [consumed_write] * 8, statistic="Sum"
+        )
         return _intel_record(
             resource_type=ResourceType.DYNAMODB_TABLE.value,
             service="dynamodb",
@@ -377,19 +433,29 @@ class TestDynamoDBOverprovisionedRule:
 
     def test_overprovisioned_flagged(self):
         # Provisioned 100/100, consuming 5/5 (5% = below 25% threshold)
-        record = self._dynamo_record(read_cap=100, write_cap=100, consumed_read=5.0, consumed_write=5.0)
+        record = self._dynamo_record(
+            read_cap=100, write_cap=100, consumed_read=5.0, consumed_write=5.0
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is not None
         assert finding.rule_id == "dynamodb_overprovisioned_capacity"
 
     def test_well_utilized_not_flagged(self):
         # Provisioned 100/100, consuming 80/70 (above 25% threshold)
-        record = self._dynamo_record(read_cap=100, write_cap=100, consumed_read=80.0, consumed_write=70.0)
+        record = self._dynamo_record(
+            read_cap=100, write_cap=100, consumed_read=80.0, consumed_write=70.0
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is None
 
     def test_on_demand_table_not_flagged(self):
-        record = self._dynamo_record(read_cap=0, write_cap=0, consumed_read=5.0, consumed_write=5.0, billing_mode="PAY_PER_REQUEST")
+        record = self._dynamo_record(
+            read_cap=0,
+            write_cap=0,
+            consumed_read=5.0,
+            consumed_write=5.0,
+            billing_mode="PAY_PER_REQUEST",
+        )
         finding = self.rule.evaluate(record, cost_start_date=_COST_START, cost_end_date=_COST_END)
         assert finding is None
 
@@ -409,6 +475,7 @@ class TestDynamoDBOverprovisionedRule:
 # ---------------------------------------------------------------------------
 # EIP Unassociated
 # ---------------------------------------------------------------------------
+
 
 class TestEIPUnassociatedRule:
     rule = EIPUnassociatedRule()
@@ -443,6 +510,7 @@ class TestEIPUnassociatedRule:
 # ---------------------------------------------------------------------------
 # NAT Gateway Low Utilization
 # ---------------------------------------------------------------------------
+
 
 class TestNatLowUtilizationRule:
     rule = NatLowUtilizationRule()
@@ -481,6 +549,7 @@ class TestNatLowUtilizationRule:
 # ELB Low Utilization
 # ---------------------------------------------------------------------------
 
+
 class TestELBLowUtilizationRule:
     rule = ELBLowUtilizationRule()
 
@@ -518,6 +587,7 @@ class TestELBLowUtilizationRule:
 # ECR Old Images
 # ---------------------------------------------------------------------------
 
+
 class TestECROldImagesRule:
     rule = ECROldImagesRule()
 
@@ -548,7 +618,11 @@ class TestECROldImagesRule:
             resource_id="my-service-repo",
             region="us-east-1",
             status="active",
-            metadata={"image_count": 20, "untagged_image_count": 2, "oldest_image_pushed_at": self._old_date(200)},
+            metadata={
+                "image_count": 20,
+                "untagged_image_count": 2,
+                "oldest_image_pushed_at": self._old_date(200),
+            },
         )
         assert finding is None  # < 5 untagged threshold
 
@@ -583,6 +657,7 @@ class TestECROldImagesRule:
 # CloudWatch Log Retention
 # ---------------------------------------------------------------------------
 
+
 class TestCloudWatchLogRetentionNotSetRule:
     rule = CloudWatchLogRetentionNotSetRule()
 
@@ -596,7 +671,7 @@ class TestCloudWatchLogRetentionNotSetRule:
             metadata={
                 "retention_in_days": retention_days,
                 "stored_bytes": stored_bytes,
-                "stored_gb": stored_bytes / (1024 ** 3),
+                "stored_gb": stored_bytes / (1024**3),
             },
         )
 
@@ -625,7 +700,11 @@ class TestCloudWatchLogRetentionExcessiveRule:
             resource_id="/aws/lambda/my-function",
             region="us-east-1",
             status="active",
-            metadata={"retention_in_days": 3650, "stored_bytes": 500 * 1024 * 1024, "stored_gb": 0.5},
+            metadata={
+                "retention_in_days": 3650,
+                "stored_bytes": 500 * 1024 * 1024,
+                "stored_gb": 0.5,
+            },
         )
         assert finding is not None
         assert finding.rule_id == "cloudwatch_log_retention_excessive"
@@ -656,6 +735,7 @@ class TestCloudWatchLogRetentionExcessiveRule:
 # ---------------------------------------------------------------------------
 # OpenSearch Low Utilization
 # ---------------------------------------------------------------------------
+
 
 class TestOpenSearchLowUtilizationRule:
     rule = OpenSearchLowUtilizationRule()
@@ -698,6 +778,7 @@ class TestOpenSearchLowUtilizationRule:
 # ---------------------------------------------------------------------------
 # EBS Old Snapshot
 # ---------------------------------------------------------------------------
+
 
 class TestEBSOldSnapshotRule:
     rule = EBSOldSnapshotRule()
@@ -746,6 +827,7 @@ class TestEBSOldSnapshotRule:
 # ---------------------------------------------------------------------------
 # IAM Permission Registry
 # ---------------------------------------------------------------------------
+
 
 class TestIAMPermissionRegistry:
     def test_known_rule_has_metadata(self):
@@ -800,11 +882,13 @@ class TestIAMPermissionRegistry:
 # Finding remediation_supported is auto-populated
 # ---------------------------------------------------------------------------
 
+
 class TestFindingRemediationMetadata:
     """Verify build_finding/build_inventory_finding populate IAM metadata."""
 
     def test_ec2_idle_finding_has_remediation(self):
         from app.services.optimization.rules.ec2_idle import Ec2IdleRule
+
         rule = Ec2IdleRule()
         points = _metric_points("CPUUtilization", [2.0] * 8)
         record = _intel_record(
@@ -833,9 +917,8 @@ class TestFindingRemediationMetadata:
 
     def test_rds_finding_no_remediation(self):
         rule = RdsIdleRule()
-        points = (
-            _metric_points("CPUUtilization", [2.0] * 8)
-            + _metric_points("DatabaseConnections", [0.0] * 8, statistic="Average")
+        points = _metric_points("CPUUtilization", [2.0] * 8) + _metric_points(
+            "DatabaseConnections", [0.0] * 8, statistic="Average"
         )
         record = _intel_record(
             resource_type=ResourceType.RDS_INSTANCE.value,

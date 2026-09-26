@@ -9,6 +9,7 @@ Responsibilities
 * Expose helpers so the API layer can trigger a manual sync.
 * Log every lifecycle event: start, success, failure, retry, skip.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -44,14 +45,15 @@ SCHEDULED_JOB_ID = f"{JOB_ID_PREFIX}_interval"
 # Public API
 # ---------------------------------------------------------------------------
 
+
 def get_scheduler() -> AsyncIOScheduler:
     """Return the module-level scheduler, creating it if needed."""
     global _scheduler
     if _scheduler is None:
         _scheduler = AsyncIOScheduler(
             job_defaults={
-                "coalesce": True,           # merge missed runs
-                "max_instances": 1,         # never run two syncs in parallel
+                "coalesce": True,  # merge missed runs
+                "max_instances": 1,  # never run two syncs in parallel
                 "misfire_grace_time": 300,  # 5 min grace for misfires
             },
         )
@@ -148,12 +150,14 @@ def get_scheduler_status() -> dict:
     scheduler = get_scheduler()
     jobs = []
     for job in scheduler.get_jobs():
-        jobs.append({
-            "id": job.id,
-            "name": job.name,
-            "next_run": job.next_run_time.isoformat() if job.next_run_time else None,
-            "trigger": str(job.trigger),
-        })
+        jobs.append(
+            {
+                "id": job.id,
+                "name": job.name,
+                "next_run": job.next_run_time.isoformat() if job.next_run_time else None,
+                "trigger": str(job.trigger),
+            }
+        )
     return {
         "running": scheduler.running,
         "job_count": len(jobs),
@@ -164,6 +168,7 @@ def get_scheduler_status() -> dict:
 # ---------------------------------------------------------------------------
 # Job implementations
 # ---------------------------------------------------------------------------
+
 
 async def _sync_all_accounts() -> None:
     """Iterate over every active AWS account and sync each one."""
@@ -186,7 +191,9 @@ async def _sync_all_accounts() -> None:
 
     logger.info(
         "Scheduled sync complete: %d succeeded, %d failed out of %d",
-        succeeded, failed, len(account_ids),
+        succeeded,
+        failed,
+        len(account_ids),
     )
 
 
@@ -257,6 +264,7 @@ async def _sync_single_account(account_db_id: int) -> bool:
 # Internals
 # ---------------------------------------------------------------------------
 
+
 async def _get_all_active_account_ids(session: AsyncSession) -> list[int]:
     stmt = select(AWSAccount.id).where(AWSAccount.is_active.is_(True))
     result = await session.execute(stmt)
@@ -306,6 +314,7 @@ async def _run_sync_for_account(
 
     # Prune stale rows safely
     from app.integrations.aws.collectors import GLOBAL_COLLECTORS
+
     global_types = {cls.resource_type.value for cls in GLOBAL_COLLECTORS}
 
     total_deleted = 0
@@ -341,6 +350,7 @@ async def _run_sync_for_account(
 # ---------------------------------------------------------------------------
 # APScheduler event listener
 # ---------------------------------------------------------------------------
+
 
 def _on_job_event(event: JobEvent) -> None:
     if event.code == EVENT_JOB_EXECUTED:

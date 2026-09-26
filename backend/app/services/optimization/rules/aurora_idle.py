@@ -3,6 +3,7 @@ Aurora cluster idle rule.
 
 Evidence: low CPU + near-zero connections on the cluster (not per instance).
 """
+
 from __future__ import annotations
 
 from datetime import date

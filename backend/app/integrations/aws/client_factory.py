@@ -1,9 +1,9 @@
 """
 AWS client factory with centralized configuration and error handling.
 """
-from typing import Any, Optional, Type, TypeVar
 
-import boto3
+from typing import Any, Optional, TypeVar
+
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -44,17 +44,17 @@ class AWSClientFactory:
     ) -> Any:
         """
         Create an AWS service client.
-        
+
         Args:
             service_name: AWS service name (e.g., 'ec2', 's3', 'sts')
             assume_role_config: Optional role to assume
             session_config: Session configuration overrides
             region_name: AWS region override
             **client_kwargs: Additional client configuration
-            
+
         Returns:
             Configured AWS service client
-            
+
         Raises:
             AWSIntegrationError: If client creation fails
         """
@@ -64,25 +64,25 @@ class AWSClientFactory:
                 assume_role_config=assume_role_config,
                 session_config=session_config,
             )
-            
+
             # Prepare client configuration
             config = self.session_manager._get_boto_config(service_name, session_config)
-            
+
             # Override region if specified
             if region_name:
                 config = config.merge(Config(region_name=region_name))
-            
+
             # Create client
             client = session.client(
                 service_name,
                 config=config,
                 **client_kwargs,
             )
-            
+
             logger.debug("Created %s client in region %s", service_name, config.region_name)
-            
+
             return client
-            
+
         except Exception as exc:
             raise AWSIntegrationError(
                 f"Failed to create {service_name} client: {exc}",
@@ -101,17 +101,17 @@ class AWSClientFactory:
     ) -> Any:
         """
         Create an AWS service resource.
-        
+
         Args:
             service_name: AWS service name (e.g., 'ec2', 's3')
             assume_role_config: Optional role to assume
             session_config: Session configuration overrides
             region_name: AWS region override
             **resource_kwargs: Additional resource configuration
-            
+
         Returns:
             Configured AWS service resource
-            
+
         Raises:
             AWSIntegrationError: If resource creation fails
         """
@@ -121,25 +121,25 @@ class AWSClientFactory:
                 assume_role_config=assume_role_config,
                 session_config=session_config,
             )
-            
+
             # Prepare configuration
             config = self.session_manager._get_boto_config(service_name, session_config)
-            
+
             # Override region if specified
             if region_name:
                 config = config.merge(Config(region_name=region_name))
-            
+
             # Create resource
             resource = session.resource(
                 service_name,
                 config=config,
                 **resource_kwargs,
             )
-            
+
             logger.debug("Created %s resource in region %s", service_name, config.region_name)
-            
+
             return resource
-            
+
         except Exception as exc:
             raise AWSIntegrationError(
                 f"Failed to create {service_name} resource: {exc}",
@@ -157,20 +157,20 @@ class AWSClientFactory:
     ) -> None:
         """
         Handle and re-raise AWS ClientError with appropriate exception type.
-        
+
         Args:
             exc: The ClientError to handle
             service: AWS service name
             operation: Operation that failed
             default_message: Default error message
-            
+
         Raises:
             Appropriate AWSIntegrationError subclass
         """
         error = exc.response.get("Error", {})
         error_code = error.get("Code", "Unknown")
         error_message = error.get("Message", str(exc))
-        
+
         # Map common AWS error codes to exception types
         if error_code in [
             "AccessDenied",
@@ -186,7 +186,7 @@ class AWSClientFactory:
                 aws_error_code=error_code,
                 aws_error_details=error,
             ) from exc
-            
+
         elif error_code in [
             "ResourceNotFound",
             "NoSuchBucket",
@@ -201,7 +201,7 @@ class AWSClientFactory:
                 aws_error_code=error_code,
                 aws_error_details=error,
             ) from exc
-            
+
         elif error_code in [
             "Throttling",
             "ThrottlingException",
@@ -216,7 +216,7 @@ class AWSClientFactory:
                 aws_error_code=error_code,
                 aws_error_details=error,
             ) from exc
-            
+
         else:
             # Generic AWS error
             raise AWSIntegrationError(
@@ -237,13 +237,13 @@ class AWSClientFactory:
     ) -> None:
         """
         Handle and re-raise BotoCoreError.
-        
+
         Args:
             exc: The BotoCoreError to handle
             service: AWS service name
             operation: Operation that failed
             default_message: Default error message
-            
+
         Raises:
             AWSIntegrationError
         """
@@ -261,39 +261,39 @@ class AWSClientFactory:
     ) -> dict:
         """
         Validate client credentials by making a test API call.
-        
+
         Args:
             service_name: Service to test (defaults to STS)
             assume_role_config: Optional role to assume for validation
-            
+
         Returns:
             Dict with validation results
-            
+
         Raises:
             AWSIntegrationError: If validation fails
         """
         if service_name == "sts":
             return self.session_manager.validate_credentials(assume_role_config)
-        
+
         # For other services, try to create client and make a simple call
         try:
             client = self.create_client(
                 service_name,
                 assume_role_config=assume_role_config,
             )
-            
+
             # Make a service-specific test call
             if service_name == "ec2":
                 response = client.describe_regions(MaxResults=1)
                 return {"service": service_name, "regions": len(response.get("Regions", []))}
-                
+
             elif service_name == "s3":
                 response = client.list_buckets()
                 return {"service": service_name, "buckets": len(response.get("Buckets", []))}
-                
+
             else:
                 return {"service": service_name, "status": "client_created"}
-                
+
         except Exception as exc:
             raise AWSIntegrationError(
                 f"Failed to validate {service_name} client credentials",

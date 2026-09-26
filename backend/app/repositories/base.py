@@ -1,6 +1,7 @@
 """
 Async repository base with generic CRUD operations.
 """
+
 from typing import Any, Dict, Generic, List, Optional, Type, TypeVar
 
 from sqlalchemy import func, select

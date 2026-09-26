@@ -3,6 +3,7 @@
 Revision ID: 0012
 Revises: 0011
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa

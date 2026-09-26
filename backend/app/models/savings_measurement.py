@@ -1,6 +1,7 @@
 """
 SavingsMeasurement ORM model — realized savings for executed optimizations.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime

@@ -12,16 +12,15 @@ Run with::
 
     pytest tests/unit/test_cost_explorer_collector.py -v
 """
+
 from __future__ import annotations
 
-import time
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Dict, List
 from unittest import TestCase
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
-import pytest
 from botocore.exceptions import ClientError
 
 from app.integrations.aws.client_factory import AWSClientFactory
@@ -35,7 +34,6 @@ from app.integrations.aws.exceptions import (
     AWSIntegrationError,
     AWSServiceUnavailableError,
 )
-from app.integrations.aws.session_manager import AWSSessionManager
 from app.schemas.cost_explorer import (
     CostMetric,
     DailyServiceRegionCostRecord,
@@ -104,6 +102,7 @@ def _results_by_time(
 # parse_amount_unit
 # ---------------------------------------------------------------------------
 
+
 class TestParseAmountUnit(TestCase):
     def test_parses_normal_block(self):
         amount, unit = _parse_amount_unit({"Amount": "12.50", "Unit": "USD"})
@@ -131,6 +130,7 @@ class TestParseAmountUnit(TestCase):
 # ---------------------------------------------------------------------------
 # Date validation
 # ---------------------------------------------------------------------------
+
 
 class TestDateValidation(TestCase):
     def _make_bare_collector(self) -> CostExplorerCollector:
@@ -167,11 +167,13 @@ class TestDateValidation(TestCase):
 # Happy path — single page
 # ---------------------------------------------------------------------------
 
+
 class TestCollectSinglePage(TestCase):
     def setUp(self):
         self.raw = [
             _results_by_time(
-                "2026-07-01", "2026-07-02",
+                "2026-07-01",
+                "2026-07-02",
                 [
                     ("Amazon EC2", "us-east-1", "5.00", "USD"),
                     ("Amazon S3", "us-east-1", "1.25", "USD"),
@@ -179,7 +181,8 @@ class TestCollectSinglePage(TestCase):
                 ],
             ),
             _results_by_time(
-                "2026-07-02", "2026-07-03",
+                "2026-07-02",
+                "2026-07-03",
                 [
                     ("Amazon EC2", "us-east-1", "4.80", "USD"),
                 ],
@@ -228,7 +231,8 @@ class TestCollectSinglePage(TestCase):
     def test_estimated_flag_is_propagated(self):
         raw_with_estimate = [
             _results_by_time(
-                "2026-07-07", "2026-07-08",
+                "2026-07-07",
+                "2026-07-08",
                 [("AWS Lambda", "us-west-2", "0.50", "USD")],
                 estimated=True,
             )
@@ -242,12 +246,14 @@ class TestCollectSinglePage(TestCase):
 # Happy path — global services (empty region)
 # ---------------------------------------------------------------------------
 
+
 class TestGlobalServices(TestCase):
     def test_global_service_region_is_empty_string(self):
         """CE returns an empty string for globally-scoped services like Support."""
         raw = [
             _results_by_time(
-                "2026-07-01", "2026-07-02",
+                "2026-07-01",
+                "2026-07-02",
                 [("AWS Support (Developer)", "", "10.00", "USD")],
             )
         ]
@@ -262,11 +268,15 @@ class TestGlobalServices(TestCase):
 # Empty response
 # ---------------------------------------------------------------------------
 
+
 class TestEmptyResponse(TestCase):
     def test_empty_groups_returns_zero_total(self):
         raw = [
-            {"TimePeriod": {"Start": "2026-07-01", "End": "2026-07-02"},
-             "Estimated": False, "Groups": []}
+            {
+                "TimePeriod": {"Start": "2026-07-01", "End": "2026-07-02"},
+                "Estimated": False,
+                "Groups": [],
+            }
         ]
         collector = _make_collector([raw])
         report = collector.collect(_ACCOUNT_ID, _START, _END)
@@ -285,17 +295,20 @@ class TestEmptyResponse(TestCase):
 # receives a flat list.  We test that multiple synthetic "pages" are merged.
 # ---------------------------------------------------------------------------
 
+
 class TestPagination(TestCase):
     def test_records_from_two_pages_are_merged(self):
         page1 = [
             _results_by_time(
-                "2026-07-01", "2026-07-02",
+                "2026-07-01",
+                "2026-07-02",
                 [("Amazon EC2", "us-east-1", "10.00", "USD")],
             )
         ]
         page2 = [
             _results_by_time(
-                "2026-07-02", "2026-07-03",
+                "2026-07-02",
+                "2026-07-03",
                 [("Amazon S3", "ap-southeast-1", "2.00", "USD")],
             )
         ]
@@ -313,7 +326,8 @@ class TestPagination(TestCase):
         pages = [
             [
                 _results_by_time(
-                    f"2026-07-0{d}", f"2026-07-0{d+1}",
+                    f"2026-07-0{d}",
+                    f"2026-07-0{d+1}",
                     [("Amazon EC2", "us-east-1", "1.00", "USD")],
                 )
             ]
@@ -329,6 +343,7 @@ class TestPagination(TestCase):
 # Custom metric
 # ---------------------------------------------------------------------------
 
+
 class TestCustomMetric(TestCase):
     def test_blended_cost_metric_is_used(self):
         """Collector should pass the chosen metric to the integration."""
@@ -341,7 +356,9 @@ class TestCustomMetric(TestCase):
         collector._get_integration = MagicMock(return_value=mock_integration)
 
         collector.collect(
-            _ACCOUNT_ID, _START, _END,
+            _ACCOUNT_ID,
+            _START,
+            _END,
             metric=CostMetric.BLENDED_COST,
         )
 
@@ -361,6 +378,7 @@ class TestCustomMetric(TestCase):
 # CE region is always us-east-1
 # ---------------------------------------------------------------------------
 
+
 class TestCERegionPinning(TestCase):
     def test_session_config_region_overridden_to_us_east_1(self):
         """Even if a different region is passed, CE must use us-east-1."""
@@ -376,6 +394,7 @@ class TestCERegionPinning(TestCase):
 # ---------------------------------------------------------------------------
 # Throttling / retry
 # ---------------------------------------------------------------------------
+
 
 class TestThrottlingAndRetry(TestCase):
     """
@@ -404,7 +423,8 @@ class TestThrottlingAndRetry(TestCase):
             {
                 "ResultsByTime": [
                     _results_by_time(
-                        "2026-07-01", "2026-07-02",
+                        "2026-07-01",
+                        "2026-07-02",
                         [("Amazon EC2", "us-east-1", "1.00", "USD")],
                     )
                 ]
@@ -413,7 +433,8 @@ class TestThrottlingAndRetry(TestCase):
         ]
 
         mock_factory = MagicMock(spec=AWSClientFactory)
-        mock_factory.handle_client_error.side_effect = lambda exc, **kw: (_ for _ in ()).throw(exc)  # re-raise
+        # re-raise
+        mock_factory.handle_client_error.side_effect = lambda exc, **kw: (_ for _ in ()).throw(exc)
 
         integration = CostExplorerIntegration(mock_factory)
         # Inject mock CE client directly
@@ -447,8 +468,11 @@ class TestThrottlingAndRetry(TestCase):
         # Make handle_client_error raise AWSServiceUnavailableError for throttles
         def _handle(exc, **kw):
             from app.integrations.aws.exceptions import AWSServiceUnavailableError
+
             raise AWSServiceUnavailableError(
-                "throttled", service="ce", operation="get_cost_and_usage",
+                "throttled",
+                service="ce",
+                operation="get_cost_and_usage",
                 aws_error_code="ThrottlingException",
             ) from exc
 
@@ -470,6 +494,7 @@ class TestThrottlingAndRetry(TestCase):
 # Structured error propagation
 # ---------------------------------------------------------------------------
 
+
 class TestStructuredErrors(TestCase):
     def test_aws_integration_error_is_propagated(self):
         """AWSIntegrationError from the integration layer must reach callers."""
@@ -479,7 +504,9 @@ class TestStructuredErrors(TestCase):
         )
         mock_integration = MagicMock()
         mock_integration.get_cost_and_usage.side_effect = AWSIntegrationError(
-            "Access denied", service="ce", operation="get_cost_and_usage",
+            "Access denied",
+            service="ce",
+            operation="get_cost_and_usage",
             aws_error_code="AccessDeniedException",
         )
         collector._get_integration = MagicMock(return_value=mock_integration)
@@ -526,6 +553,7 @@ class TestStructuredErrors(TestCase):
 # Integration laziness
 # ---------------------------------------------------------------------------
 
+
 class TestLazyIntegration(TestCase):
     def test_integration_is_not_created_until_collect_is_called(self):
         """AWSClientFactory.create_client must not be called at __init__ time."""
@@ -540,7 +568,8 @@ class TestLazyIntegration(TestCase):
         """The same integration instance must be reused across multiple collects."""
         raw = [
             _results_by_time(
-                "2026-07-01", "2026-07-02",
+                "2026-07-01",
+                "2026-07-02",
                 [("Amazon EC2", "us-east-1", "1.00", "USD")],
             )
         ]
@@ -558,12 +587,14 @@ class TestLazyIntegration(TestCase):
 # Multiple accounts (collect called with different account IDs)
 # ---------------------------------------------------------------------------
 
+
 class TestMultipleAccounts(TestCase):
     def test_aws_account_id_is_attributed_correctly(self):
         """Each record must carry the aws_account_id supplied to collect()."""
         raw = [
             _results_by_time(
-                "2026-07-01", "2026-07-02",
+                "2026-07-01",
+                "2026-07-02",
                 [("Amazon EC2", "us-east-1", "1.00", "USD")],
             )
         ]

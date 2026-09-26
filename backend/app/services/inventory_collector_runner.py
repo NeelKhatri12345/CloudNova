@@ -4,6 +4,7 @@ Multi-region inventory collection orchestration.
 Regional collectors (EC2, RDS, Lambda, EBS) run once per enabled AWS region.
 Global collectors (S3) run once per sync using the account's default region.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -20,7 +21,6 @@ from app.integrations.aws import (
 from app.integrations.aws.collectors import (
     ALL_COLLECTORS,
     GLOBAL_COLLECTORS,
-    REGIONAL_COLLECTORS,
 )
 from app.integrations.aws.collectors.base import BaseCollector
 from app.integrations.aws.services.ec2 import EC2Service
@@ -95,8 +95,12 @@ def discover_enabled_regions(
         )
         raw_regions = ec2_service.describe_regions()
     except Exception as exc1:
-        logger.warning("Region discovery in us-east-1 failed: %s. Trying default region %s.", exc1, default_region)
-        
+        logger.warning(
+            "Region discovery in us-east-1 failed: %s. Trying default region %s.",
+            exc1,
+            default_region,
+        )
+
         # 2. Try default region if us-east-1 fails
         try:
             session_cfg = AWSSessionConfig(region_name=default_region)
@@ -123,7 +127,10 @@ def discover_enabled_regions(
         if enabled:
             return sorted(enabled), errors
         else:
-            msg = "DescribeRegions returned no enabled regions. Falling back to list of standard regions."
+            msg = (
+                "DescribeRegions returned no enabled regions. "
+                "Falling back to list of standard regions."
+            )
             logger.warning(msg)
             errors.append(msg)
 
@@ -156,12 +163,8 @@ def collect_account_inventory(
     )
 
     collector_classes = select_collector_classes(resource_types)
-    regional_classes = [
-        cls for cls in collector_classes if cls not in _GLOBAL_COLLECTOR_TYPES
-    ]
-    global_classes = [
-        cls for cls in collector_classes if cls in _GLOBAL_COLLECTOR_TYPES
-    ]
+    regional_classes = [cls for cls in collector_classes if cls not in _GLOBAL_COLLECTOR_TYPES]
+    global_classes = [cls for cls in collector_classes if cls in _GLOBAL_COLLECTOR_TYPES]
 
     if region_override:
         regions = [region_override]
@@ -206,8 +209,10 @@ def collect_account_inventory(
             logger.error(msg)
             errors.append(msg)
 
-    # Warm up STS AssumeRole session credentials in the main thread before starting parallel workers.
-    # This prevents multiple threads from attempting to call STS concurrently and avoids potential race conditions.
+    # Warm up STS AssumeRole session credentials in the main thread before starting parallel
+    # workers.
+    # This prevents multiple threads from attempting to call STS concurrently and avoids potential
+    # race conditions.
     try:
         session_manager.get_session(assume_role_config=assume_cfg)
     except Exception as exc:
@@ -218,11 +223,13 @@ def collect_account_inventory(
     # Regional collectors — run concurrently for all enabled regions.
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    def scan_region(region: str) -> tuple[List[InventoryResource], List[str], List[tuple[str, str]]]:
+    def scan_region(
+        region: str,
+    ) -> tuple[List[InventoryResource], List[str], List[tuple[str, str]]]:
         region_resources = []
         region_errors = []
         region_successes = []
-        
+
         session_cfg = AWSSessionConfig(region_name=region)
         for cls in regional_classes:
             collector = cls(

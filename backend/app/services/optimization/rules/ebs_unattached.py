@@ -1,6 +1,7 @@
 """
 Unattached EBS volume rule.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -43,12 +44,12 @@ class EbsUnattachedRule:
             return None
 
         monthly_savings, currency = monthly_savings_from_record(
-            record, cost_start_date, cost_end_date,
+            record,
+            cost_start_date,
+            cost_end_date,
         )
         confidence = (
-            FindingConfidence.HIGH
-            if monthly_savings is not None
-            else FindingConfidence.MEDIUM
+            FindingConfidence.HIGH if monthly_savings is not None else FindingConfidence.MEDIUM
         )
 
         return build_finding(

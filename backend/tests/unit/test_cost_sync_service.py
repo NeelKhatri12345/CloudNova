@@ -21,13 +21,13 @@ Run with::
 
     pytest tests/unit/test_cost_sync_service.py -v
 """
+
 from __future__ import annotations
 
-import math
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Dict, List
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from typing import List
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -218,9 +218,7 @@ class TestAWSErrorPropagation:
         from fastapi import HTTPException
 
         svc, session, _ = _make_service()
-        svc._collect = MagicMock(
-            side_effect=HTTPException(status_code=502, detail="boom")
-        )
+        svc._collect = MagicMock(side_effect=HTTPException(status_code=502, detail="boom"))
 
         with pytest.raises(HTTPException):
             await svc.sync(_USER_ID, _default_request())
@@ -240,9 +238,7 @@ class TestAWSErrorPropagation:
         svc, _, account = _make_service()
         today = datetime.now(timezone.utc).date()
 
-        with patch(
-            "app.services.cost_sync_service.CostExplorerCollector"
-        ) as MockCollector:
+        with patch("app.services.cost_sync_service.CostExplorerCollector") as MockCollector:
             instance = MockCollector.return_value
             instance.collect.side_effect = AWSIntegrationError(
                 "CE down", service="ce", operation="get_cost_and_usage"
@@ -390,9 +386,7 @@ class TestTransactional:
         from fastapi import HTTPException
 
         svc, session, _ = _make_service()
-        svc._collect = MagicMock(
-            side_effect=HTTPException(status_code=502, detail="boom")
-        )
+        svc._collect = MagicMock(side_effect=HTTPException(status_code=502, detail="boom"))
 
         with pytest.raises(HTTPException):
             await svc.sync(_USER_ID, _default_request())
@@ -437,9 +431,7 @@ class TestBatchChunking:
         svc, session, _ = _make_service()
         svc._collect = MagicMock(return_value=_make_report(records))
         # First chunk: BATCH_SIZE imported; second chunk: 1 imported
-        svc.cost_repo.batch_upsert = AsyncMock(
-            side_effect=[(_BATCH_SIZE, 0, 0), (1, 0, 0)]
-        )
+        svc.cost_repo.batch_upsert = AsyncMock(side_effect=[(_BATCH_SIZE, 0, 0), (1, 0, 0)])
 
         resp = await svc.sync(_USER_ID, _default_request())
 
@@ -918,8 +910,8 @@ class TestBatchUpsertMixed:
         assert imported == 1
         assert updated == 1
         assert skipped == 1
-        assert changed_rec.amount == Decimal("50")   # mutated
-        assert same_rec.amount == Decimal("3")       # untouched
+        assert changed_rec.amount == Decimal("50")  # mutated
+        assert same_rec.amount == Decimal("3")  # untouched
 
     @pytest.mark.asyncio
     async def test_load_for_period_queried_with_correct_date_range(self):
@@ -951,7 +943,7 @@ class TestBatchUpsertMixed:
 
         repo.load_for_period.assert_awaited_once_with(
             _ACCOUNT_DB_ID,
-            _D1,   # min date
-            _D3,   # max date
+            _D1,  # min date
+            _D3,  # max date
             CostGranularity.DAILY,
         )

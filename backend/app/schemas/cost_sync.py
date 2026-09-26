@@ -1,10 +1,10 @@
 """
 Cost sync schemas — request and response types for POST /cost/sync.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +14,7 @@ from app.schemas.cost_explorer import CostMetric, Granularity
 # ---------------------------------------------------------------------------
 # Request
 # ---------------------------------------------------------------------------
+
 
 class CostSyncRequest(BaseModel):
     """Body for POST /cost/sync."""
@@ -55,6 +56,7 @@ class CostSyncRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Response
 # ---------------------------------------------------------------------------
+
 
 class CostSyncResponse(BaseModel):
     """Summary returned by POST /cost/sync."""

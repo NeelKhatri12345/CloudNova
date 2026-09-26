@@ -1,6 +1,7 @@
 """
 EC2 instance collector.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -19,7 +20,9 @@ class EC2Collector(BaseCollector):
         try:
             client = self._get_client(region_name=region)
             reservations = self._paginate(
-                client, "describe_instances", "Reservations",
+                client,
+                "describe_instances",
+                "Reservations",
             )
             for reservation in reservations:
                 for inst in reservation.get("Instances", []):

@@ -16,6 +16,7 @@ Non-goals
 * Does NOT expose HTTP endpoints.
 * Does NOT operate on the database.
 """
+
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
@@ -25,7 +26,6 @@ from app.core.logging import get_logger
 from app.integrations.aws import (
     AWSAssumeRoleConfig,
     AWSClientFactory,
-    AWSIntegrationError,
     AWSSessionConfig,
     AWSSessionManager,
 )
@@ -138,7 +138,9 @@ class CostExplorerService:
             AWSIntegrationError:   On any CE API failure.
         """
         params = self._resolve_params(
-            params, date_range=date_range, metric=metric,
+            params,
+            date_range=date_range,
+            metric=metric,
             granularity=Granularity.DAILY,
         )
 
@@ -176,7 +178,10 @@ class CostExplorerService:
 
         logger.info(
             "[%s] Daily cost: %d data points, total=%s %s",
-            self._aws_account_id, len(data_points), running_total, currency,
+            self._aws_account_id,
+            len(data_points),
+            running_total,
+            currency,
         )
 
         return DailyCostReport(
@@ -205,7 +210,9 @@ class CostExplorerService:
             AWSIntegrationError:   On any CE API failure.
         """
         params = self._resolve_params(
-            params, date_range=date_range, metric=metric,
+            params,
+            date_range=date_range,
+            metric=metric,
             granularity=Granularity.MONTHLY,
         )
 
@@ -243,7 +250,10 @@ class CostExplorerService:
 
         logger.info(
             "[%s] Monthly cost: %d data points, total=%s %s",
-            self._aws_account_id, len(data_points), running_total, currency,
+            self._aws_account_id,
+            len(data_points),
+            running_total,
+            currency,
         )
 
         return MonthlyCostReport(
@@ -366,7 +376,9 @@ class CostExplorerService:
             AWSIntegrationError: On any CE API failure.
         """
         params = self._resolve_params(
-            params, date_range=date_range, metric=metric,
+            params,
+            date_range=date_range,
+            metric=metric,
             granularity=granularity,
         )
 
@@ -416,7 +428,10 @@ class CostExplorerService:
 
         logger.info(
             "[%s] Service cost: %d services, total=%s %s",
-            self._aws_account_id, len(by_service), running_total, currency,
+            self._aws_account_id,
+            len(by_service),
+            running_total,
+            currency,
         )
 
         return ServiceCostReport(
@@ -457,7 +472,9 @@ class CostExplorerService:
             AWSIntegrationError: On any CE API failure.
         """
         params = self._resolve_params(
-            params, date_range=date_range, metric=metric,
+            params,
+            date_range=date_range,
+            metric=metric,
             granularity=granularity,
         )
 
@@ -506,7 +523,10 @@ class CostExplorerService:
 
         logger.info(
             "[%s] Region cost: %d regions, total=%s %s",
-            self._aws_account_id, len(by_region), running_total, currency,
+            self._aws_account_id,
+            len(by_region),
+            running_total,
+            currency,
         )
 
         return RegionCostReport(
@@ -539,9 +559,7 @@ class CostExplorerService:
         if params is not None:
             return params
         if date_range is None:
-            raise ValueError(
-                "Either 'params' or 'date_range' must be supplied."
-            )
+            raise ValueError("Either 'params' or 'date_range' must be supplied.")
         return CostQueryParams(
             date_range=date_range,
             granularity=granularity,
@@ -552,6 +570,7 @@ class CostExplorerService:
 # ===========================================================================
 # Module-level parsing utilities
 # ===========================================================================
+
 
 def _parse_period(entry: dict) -> TimePeriod:
     """Extract TimePeriod from a CE ResultsByTime entry."""

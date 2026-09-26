@@ -5,10 +5,10 @@ GET /optimization/findings — deterministic rule-based findings.
 GET /optimization/capabilities — service capability matrix.
 GET /optimization/rules — registered rule catalog.
 """
+
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
-from typing import Annotated, Any, Dict, List, Optional, Tuple
+from typing import Annotated, Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession

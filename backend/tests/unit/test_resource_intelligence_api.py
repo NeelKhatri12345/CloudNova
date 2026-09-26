@@ -1,4 +1,5 @@
 """API-level tests for GET /intelligence/resources."""
+
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
@@ -150,7 +151,6 @@ class TestResourceIntelligenceApi:
 
     def test_invalid_cost_date_range_returns_422(self, client):
         resp = client.get(
-            f"{_API}?account_id={_ACCOUNT_ID}"
-            "&start_date=2026-07-31&end_date=2026-07-01"
+            f"{_API}?account_id={_ACCOUNT_ID}" "&start_date=2026-07-31&end_date=2026-07-01"
         )
         assert resp.status_code == 422

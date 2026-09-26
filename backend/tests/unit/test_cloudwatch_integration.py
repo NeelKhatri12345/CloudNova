@@ -1,4 +1,5 @@
 """Unit tests for CloudWatchIntegration."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -59,11 +60,10 @@ class TestGetEc2MetricStatistics:
         call_kwargs = mock_client.get_metric_statistics.call_args.kwargs
         assert call_kwargs["Namespace"] == "AWS/EC2"
         assert call_kwargs["MetricName"] == "CPUUtilization"
-        assert call_kwargs["Period"] == 1800  # 30-min period for 7-day window (336 datapoints <= 1440 limit)
+        # 30-min period for 7-day window (336 datapoints <= 1440 limit)
+        assert call_kwargs["Period"] == 1800
         assert call_kwargs["Statistics"] == ["Average"]
-        assert call_kwargs["Dimensions"] == [
-            {"Name": "InstanceId", "Value": _INSTANCE_ID}
-        ]
+        assert call_kwargs["Dimensions"] == [{"Name": "InstanceId", "Value": _INSTANCE_ID}]
 
     def test_empty_datapoints_not_zero_filled(self):
         integration = _make_integration()
@@ -152,9 +152,7 @@ class TestGetEc2InstanceMetrics:
         assert CloudWatchIntegration.parse_datapoint_value({}, "Average") is None
 
     def test_parse_datapoint_value_returns_decimal(self):
-        value = CloudWatchIntegration.parse_datapoint_value(
-            {"Sum": "1234.5"}, "Sum"
-        )
+        value = CloudWatchIntegration.parse_datapoint_value({"Sum": "1234.5"}, "Sum")
         assert value == Decimal("1234.5")
 
 
@@ -178,9 +176,7 @@ class TestGetRdsDbInstanceMetrics:
 
         call_kwargs = mock_client.get_metric_statistics.call_args.kwargs
         assert call_kwargs["Namespace"] == "AWS/RDS"
-        assert call_kwargs["Dimensions"] == [
-            {"Name": "DBInstanceIdentifier", "Value": self._DB_ID}
-        ]
+        assert call_kwargs["Dimensions"] == [{"Name": "DBInstanceIdentifier", "Value": self._DB_ID}]
 
     def test_returns_all_five_rds_metrics(self):
         integration = _make_integration()
@@ -262,9 +258,7 @@ class TestGetLambdaFunctionMetrics:
 
         call_kwargs = mock_client.get_metric_statistics.call_args.kwargs
         assert call_kwargs["Namespace"] == "AWS/Lambda"
-        assert call_kwargs["Dimensions"] == [
-            {"Name": "FunctionName", "Value": self._FUNCTION_NAME}
-        ]
+        assert call_kwargs["Dimensions"] == [{"Name": "FunctionName", "Value": self._FUNCTION_NAME}]
         assert call_kwargs["Statistics"] == ["Sum"]
 
     def test_returns_all_five_lambda_metrics(self):
@@ -325,9 +319,7 @@ class TestGetEbsVolumeMetrics:
 
         call_kwargs = mock_client.get_metric_statistics.call_args.kwargs
         assert call_kwargs["Namespace"] == "AWS/EBS"
-        assert call_kwargs["Dimensions"] == [
-            {"Name": "VolumeId", "Value": self._VOLUME_ID}
-        ]
+        assert call_kwargs["Dimensions"] == [{"Name": "VolumeId", "Value": self._VOLUME_ID}]
         assert call_kwargs["Statistics"] == ["Sum"]
 
     def test_returns_all_four_ebs_metrics(self):
@@ -440,7 +432,9 @@ class TestCalculateOptimalPeriod:
         start = datetime(2026, 7, 1, 0, 0, 0, tzinfo=timezone.utc)
         end_1h = datetime(2026, 7, 1, 1, 0, 0, tzinfo=timezone.utc)
         # 60s period for 1h gives 60 datapoints <= 1440 -> respected
-        assert CloudWatchIntegration.calculate_optimal_period(start, end_1h, requested_period=60) == 60
+        assert (
+            CloudWatchIntegration.calculate_optimal_period(start, end_1h, requested_period=60) == 60
+        )
 
     def test_custom_period_adjusted_if_exceeding_limit(self):
         start = datetime(2026, 7, 1, 0, 0, 0, tzinfo=timezone.utc)

@@ -1,6 +1,7 @@
 """
 EC2 CloudWatch metrics schemas.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

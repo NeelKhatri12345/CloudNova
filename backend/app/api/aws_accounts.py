@@ -1,6 +1,7 @@
 """
 AWS account management API endpoints.
 """
+
 from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, Path, Query, status
@@ -44,7 +45,10 @@ async def get_inventory_service(
     response_model=AWSAccountConnectResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Connect AWS account",
-    description="Connect an AWS account using IAM role assumption. Tests AssumeRole, retrieves account details, and saves to database.",
+    description=(
+        "Connect an AWS account using IAM role assumption. Tests AssumeRole, "
+        "retrieves account details, and saves to database."
+    ),
 )
 async def connect_aws_account(
     connection_data: AWSAccountConnect,
@@ -53,7 +57,7 @@ async def connect_aws_account(
 ) -> AWSAccountConnectResponse:
     """
     Connect an AWS account to the current user.
-    
+
     This endpoint:
     1. Validates the provided IAM role ARN
     2. Tests AssumeRole to ensure access
@@ -61,7 +65,7 @@ async def connect_aws_account(
     4. Attempts to retrieve the account alias
     5. Checks for duplicate accounts
     6. Saves the account to the database
-    
+
     The role ARN must allow AssumeRole and have permissions for:
     - sts:GetCallerIdentity (required)
     - iam:ListAccountAliases (optional, for account alias)
@@ -81,11 +85,11 @@ async def list_aws_accounts(
 ) -> AWSAccountListResponse:
     """
     List all AWS accounts connected by the current user.
-    
+
     Returns only active accounts that belong to the authenticated user.
     """
     accounts = await aws_service.list_aws_accounts(current_user)
-    
+
     return AWSAccountListResponse(
         accounts=[AWSAccountResponse.model_validate(account) for account in accounts],
         total=len(accounts),
@@ -105,7 +109,7 @@ async def disconnect_aws_account(
 ) -> None:
     """
     Disconnect an AWS account.
-    
+
     This deactivates the account connection and clears any cached AWS sessions.
     The account record is preserved in the database but marked as inactive.
     """
@@ -122,9 +126,7 @@ async def disconnect_aws_account(
     ),
 )
 async def collect_inventory(
-    account_id: Annotated[
-        int, Path(alias="id", ge=1, description="AWS account database ID")
-    ],
+    account_id: Annotated[int, Path(alias="id", ge=1, description="AWS account database ID")],
     current_user: ActiveUserDep,
     inventory_service: Annotated[InventoryService, Depends(get_inventory_service)],
     resource_types: Annotated[

@@ -5,6 +5,7 @@ Networking collectors: Elastic IPs, NAT Gateways, and Load Balancers (ALB/NLB).
 - NatGatewayCollector     uses ec2:describe_nat_gateways
 - LoadBalancerCollector   uses elbv2:describe_load_balancers (ALB + NLB)
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -114,8 +115,8 @@ class LoadBalancerCollector(BaseCollector):
     # Approximate minimum monthly cost per LB type (base charge only, excludes LCU costs).
     _LB_MIN_MONTHLY_COST_USD: dict = {
         "application": 5.76,  # ~$0.008/hr base
-        "network": 4.32,      # ~$0.006/hr base
-        "gateway": 2.88,      # ~$0.004/hr base (approximate)
+        "network": 4.32,  # ~$0.006/hr base
+        "gateway": 2.88,  # ~$0.004/hr base (approximate)
     }
     _LB_DEFAULT_MIN_MONTHLY_COST_USD = 5.0
 

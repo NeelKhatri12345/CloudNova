@@ -1,4 +1,5 @@
 """Unit tests for EBSMetricsService."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -86,7 +87,11 @@ class TestGetVolumeMetrics:
             new=AsyncMock(return_value=_raw_ebs_metrics()),
         ):
             result = await service.get_volume_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _VOLUME_ID, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _VOLUME_ID,
+                _START,
+                _END,
             )
 
         assert result.resource_type == ResourceType.EBS_VOLUME.value
@@ -102,7 +107,11 @@ class TestGetVolumeMetrics:
 
         with pytest.raises(HTTPException) as exc_info:
             await service.get_volume_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _VOLUME_ID, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _VOLUME_ID,
+                _START,
+                _END,
             )
 
         assert exc_info.value.status_code == 404
@@ -121,7 +130,11 @@ class TestGetVolumeMetrics:
         ):
             with pytest.raises(HTTPException) as exc_info:
                 await service.get_volume_metrics(
-                    _USER_ID, _ACCOUNT_DB_ID, _VOLUME_ID, _START, _END,
+                    _USER_ID,
+                    _ACCOUNT_DB_ID,
+                    _VOLUME_ID,
+                    _START,
+                    _END,
                 )
 
         assert exc_info.value.status_code == 502

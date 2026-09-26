@@ -4,6 +4,7 @@ Unit tests for AWSAccountService connect/disconnect/reconnect logic.
 Verifies that duplicate detection respects ``is_active`` and that
 reconnecting a soft-deleted account reactivates the existing row.
 """
+
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -150,7 +151,9 @@ async def test_connect_rejects_active_duplicate():
                 detail=f"AWS account {_ACCOUNT_ID} is already connected",
             )
         ),
-    ), patch.object(service, "_save_or_reactivate_aws_account", new=AsyncMock()) as save_mock:
+    ), patch.object(
+        service, "_save_or_reactivate_aws_account", new=AsyncMock()
+    ) as save_mock:
         with pytest.raises(HTTPException) as exc_info:
             await service.connect_aws_account(
                 user,

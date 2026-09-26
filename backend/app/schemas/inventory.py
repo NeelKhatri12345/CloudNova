@@ -1,6 +1,7 @@
 """
 Inventory resource schemas.
 """
+
 from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
@@ -71,78 +72,78 @@ class ResourceType(str, Enum):
 # Maps ResourceType.value → semantic service name (shown in UI / API response)
 RESOURCE_TYPE_SERVICE_MAP: Dict[str, str] = {
     # Compute
-    ResourceType.EC2_INSTANCE.value:            "ec2",
-    ResourceType.EBS_VOLUME.value:              "ebs",
+    ResourceType.EC2_INSTANCE.value: "ec2",
+    ResourceType.EBS_VOLUME.value: "ebs",
     # Database
-    ResourceType.RDS_INSTANCE.value:            "rds",
-    ResourceType.RDS_CLUSTER.value:             "rds",
-    ResourceType.ELASTICACHE_CLUSTER.value:     "elasticache",
-    ResourceType.DYNAMODB_TABLE.value:          "dynamodb",
+    ResourceType.RDS_INSTANCE.value: "rds",
+    ResourceType.RDS_CLUSTER.value: "rds",
+    ResourceType.ELASTICACHE_CLUSTER.value: "elasticache",
+    ResourceType.DYNAMODB_TABLE.value: "dynamodb",
     # Serverless / Containers
-    ResourceType.LAMBDA_FUNCTION.value:         "lambda",
-    ResourceType.ECS_CLUSTER.value:             "ecs",
-    ResourceType.ECS_SERVICE.value:             "ecs",
-    ResourceType.EKS_CLUSTER.value:             "eks",
+    ResourceType.LAMBDA_FUNCTION.value: "lambda",
+    ResourceType.ECS_CLUSTER.value: "ecs",
+    ResourceType.ECS_SERVICE.value: "ecs",
+    ResourceType.EKS_CLUSTER.value: "eks",
     # Messaging / Streaming
-    ResourceType.SNS_TOPIC.value:               "sns",
-    ResourceType.SQS_QUEUE.value:               "sqs",
-    ResourceType.KINESIS_STREAM.value:          "kinesis",
+    ResourceType.SNS_TOPIC.value: "sns",
+    ResourceType.SQS_QUEUE.value: "sqs",
+    ResourceType.KINESIS_STREAM.value: "kinesis",
     # Networking — uses EC2 API internally but are NOT EC2 resources
-    ResourceType.VPC.value:                     "vpc",
-    ResourceType.SUBNET.value:                  "vpc",
-    ResourceType.SECURITY_GROUP.value:          "security-group",
-    ResourceType.ELASTIC_IP.value:              "networking",
-    ResourceType.NAT_GATEWAY.value:             "networking",
-    ResourceType.LOAD_BALANCER.value:           "networking",
+    ResourceType.VPC.value: "vpc",
+    ResourceType.SUBNET.value: "vpc",
+    ResourceType.SECURITY_GROUP.value: "security-group",
+    ResourceType.ELASTIC_IP.value: "networking",
+    ResourceType.NAT_GATEWAY.value: "networking",
+    ResourceType.LOAD_BALANCER.value: "networking",
     # Storage
-    ResourceType.S3_BUCKET.value:               "s3",
-    ResourceType.EBS_SNAPSHOT.value:            "ebs",
+    ResourceType.S3_BUCKET.value: "s3",
+    ResourceType.EBS_SNAPSHOT.value: "ebs",
     # Container Registry
-    ResourceType.ECR_REPOSITORY.value:          "ecr",
+    ResourceType.ECR_REPOSITORY.value: "ecr",
     # Observability
-    ResourceType.CLOUDWATCH_LOG_GROUP.value:    "cloudwatch",
+    ResourceType.CLOUDWATCH_LOG_GROUP.value: "cloudwatch",
     # Search / Analytics
-    ResourceType.OPENSEARCH_DOMAIN.value:       "opensearch",
+    ResourceType.OPENSEARCH_DOMAIN.value: "opensearch",
     # CDN / DNS
     ResourceType.CLOUDFRONT_DISTRIBUTION.value: "cloudfront",
-    ResourceType.ROUTE53_HOSTED_ZONE.value:     "route53",
+    ResourceType.ROUTE53_HOSTED_ZONE.value: "route53",
     # Security / Compliance
-    ResourceType.SECRETS_MANAGER_SECRET.value:  "secretsmanager",
-    ResourceType.ACM_CERTIFICATE.value:         "acm",
-    ResourceType.KMS_KEY.value:                 "kms",
+    ResourceType.SECRETS_MANAGER_SECRET.value: "secretsmanager",
+    ResourceType.ACM_CERTIFICATE.value: "acm",
+    ResourceType.KMS_KEY.value: "kms",
 }
 
 # Maps ResourceType.value → broad resource category
 RESOURCE_TYPE_CATEGORY_MAP: Dict[str, str] = {
-    ResourceType.EC2_INSTANCE.value:            "compute",
-    ResourceType.EBS_VOLUME.value:              "storage",
-    ResourceType.RDS_INSTANCE.value:            "database",
-    ResourceType.RDS_CLUSTER.value:             "database",
-    ResourceType.ELASTICACHE_CLUSTER.value:     "database",
-    ResourceType.DYNAMODB_TABLE.value:          "database",
-    ResourceType.LAMBDA_FUNCTION.value:         "compute",
-    ResourceType.ECS_CLUSTER.value:             "compute",
-    ResourceType.ECS_SERVICE.value:             "compute",
-    ResourceType.EKS_CLUSTER.value:             "compute",
-    ResourceType.SNS_TOPIC.value:               "messaging",
-    ResourceType.SQS_QUEUE.value:               "messaging",
-    ResourceType.KINESIS_STREAM.value:          "messaging",
-    ResourceType.VPC.value:                     "networking",
-    ResourceType.SUBNET.value:                  "networking",
-    ResourceType.SECURITY_GROUP.value:          "networking",
-    ResourceType.ELASTIC_IP.value:              "networking",
-    ResourceType.NAT_GATEWAY.value:             "networking",
-    ResourceType.LOAD_BALANCER.value:           "networking",
-    ResourceType.S3_BUCKET.value:               "storage",
-    ResourceType.EBS_SNAPSHOT.value:            "storage",
-    ResourceType.ECR_REPOSITORY.value:          "container",
-    ResourceType.CLOUDWATCH_LOG_GROUP.value:    "observability",
-    ResourceType.OPENSEARCH_DOMAIN.value:       "analytics",
+    ResourceType.EC2_INSTANCE.value: "compute",
+    ResourceType.EBS_VOLUME.value: "storage",
+    ResourceType.RDS_INSTANCE.value: "database",
+    ResourceType.RDS_CLUSTER.value: "database",
+    ResourceType.ELASTICACHE_CLUSTER.value: "database",
+    ResourceType.DYNAMODB_TABLE.value: "database",
+    ResourceType.LAMBDA_FUNCTION.value: "compute",
+    ResourceType.ECS_CLUSTER.value: "compute",
+    ResourceType.ECS_SERVICE.value: "compute",
+    ResourceType.EKS_CLUSTER.value: "compute",
+    ResourceType.SNS_TOPIC.value: "messaging",
+    ResourceType.SQS_QUEUE.value: "messaging",
+    ResourceType.KINESIS_STREAM.value: "messaging",
+    ResourceType.VPC.value: "networking",
+    ResourceType.SUBNET.value: "networking",
+    ResourceType.SECURITY_GROUP.value: "networking",
+    ResourceType.ELASTIC_IP.value: "networking",
+    ResourceType.NAT_GATEWAY.value: "networking",
+    ResourceType.LOAD_BALANCER.value: "networking",
+    ResourceType.S3_BUCKET.value: "storage",
+    ResourceType.EBS_SNAPSHOT.value: "storage",
+    ResourceType.ECR_REPOSITORY.value: "container",
+    ResourceType.CLOUDWATCH_LOG_GROUP.value: "observability",
+    ResourceType.OPENSEARCH_DOMAIN.value: "analytics",
     ResourceType.CLOUDFRONT_DISTRIBUTION.value: "cdn",
-    ResourceType.ROUTE53_HOSTED_ZONE.value:     "dns",
-    ResourceType.SECRETS_MANAGER_SECRET.value:  "security",
-    ResourceType.ACM_CERTIFICATE.value:         "security",
-    ResourceType.KMS_KEY.value:                 "security",
+    ResourceType.ROUTE53_HOSTED_ZONE.value: "dns",
+    ResourceType.SECRETS_MANAGER_SECRET.value: "security",
+    ResourceType.ACM_CERTIFICATE.value: "security",
+    ResourceType.KMS_KEY.value: "security",
 }
 
 # Maps ResourceType.value → whether the resource type can directly incur cost
@@ -150,35 +151,35 @@ RESOURCE_TYPE_CATEGORY_MAP: Dict[str, str] = {
 # are flagged is_default=True by their collectors, but both default and
 # non-default ones are not directly billed by AWS.
 RESOURCE_TYPE_BILLABLE_MAP: Dict[str, bool] = {
-    ResourceType.EC2_INSTANCE.value:            True,
-    ResourceType.EBS_VOLUME.value:              True,
-    ResourceType.RDS_INSTANCE.value:            True,
-    ResourceType.RDS_CLUSTER.value:             True,
-    ResourceType.ELASTICACHE_CLUSTER.value:     True,
-    ResourceType.DYNAMODB_TABLE.value:          True,
-    ResourceType.LAMBDA_FUNCTION.value:         True,
-    ResourceType.ECS_CLUSTER.value:             False,  # Fargate tasks are billed, not cluster
-    ResourceType.ECS_SERVICE.value:             False,
-    ResourceType.EKS_CLUSTER.value:             True,   # Control plane hourly charge
-    ResourceType.SNS_TOPIC.value:               True,
-    ResourceType.SQS_QUEUE.value:               True,
-    ResourceType.KINESIS_STREAM.value:          True,
-    ResourceType.VPC.value:                     False,  # VPCs are free
-    ResourceType.SUBNET.value:                  False,  # Subnets are free
-    ResourceType.SECURITY_GROUP.value:          False,  # SGs are free
-    ResourceType.ELASTIC_IP.value:              True,   # Unassociated EIPs billed
-    ResourceType.NAT_GATEWAY.value:             True,
-    ResourceType.LOAD_BALANCER.value:           True,
-    ResourceType.S3_BUCKET.value:               True,
+    ResourceType.EC2_INSTANCE.value: True,
+    ResourceType.EBS_VOLUME.value: True,
+    ResourceType.RDS_INSTANCE.value: True,
+    ResourceType.RDS_CLUSTER.value: True,
+    ResourceType.ELASTICACHE_CLUSTER.value: True,
+    ResourceType.DYNAMODB_TABLE.value: True,
+    ResourceType.LAMBDA_FUNCTION.value: True,
+    ResourceType.ECS_CLUSTER.value: False,  # Fargate tasks are billed, not cluster
+    ResourceType.ECS_SERVICE.value: False,
+    ResourceType.EKS_CLUSTER.value: True,  # Control plane hourly charge
+    ResourceType.SNS_TOPIC.value: True,
+    ResourceType.SQS_QUEUE.value: True,
+    ResourceType.KINESIS_STREAM.value: True,
+    ResourceType.VPC.value: False,  # VPCs are free
+    ResourceType.SUBNET.value: False,  # Subnets are free
+    ResourceType.SECURITY_GROUP.value: False,  # SGs are free
+    ResourceType.ELASTIC_IP.value: True,  # Unassociated EIPs billed
+    ResourceType.NAT_GATEWAY.value: True,
+    ResourceType.LOAD_BALANCER.value: True,
+    ResourceType.S3_BUCKET.value: True,
     ResourceType.CLOUDFRONT_DISTRIBUTION.value: True,
-    ResourceType.ROUTE53_HOSTED_ZONE.value:     True,
-    ResourceType.SECRETS_MANAGER_SECRET.value:  True,
-    ResourceType.ACM_CERTIFICATE.value:         False,  # Public certs are free
-    ResourceType.KMS_KEY.value:                 True,
-    ResourceType.EBS_SNAPSHOT.value:            True,
-    ResourceType.ECR_REPOSITORY.value:          True,
-    ResourceType.CLOUDWATCH_LOG_GROUP.value:    True,
-    ResourceType.OPENSEARCH_DOMAIN.value:       True,
+    ResourceType.ROUTE53_HOSTED_ZONE.value: True,
+    ResourceType.SECRETS_MANAGER_SECRET.value: True,
+    ResourceType.ACM_CERTIFICATE.value: False,  # Public certs are free
+    ResourceType.KMS_KEY.value: True,
+    ResourceType.EBS_SNAPSHOT.value: True,
+    ResourceType.ECR_REPOSITORY.value: True,
+    ResourceType.CLOUDWATCH_LOG_GROUP.value: True,
+    ResourceType.OPENSEARCH_DOMAIN.value: True,
 }
 
 
@@ -283,7 +284,10 @@ class InventorySyncResponse(BaseModel):
 
     aws_account_id: str
     region: str = Field(
-        description="Account default/preferred region used for global collectors and region discovery.",
+        description=(
+            "Account default/preferred region used for global collectors "
+            "and region discovery."
+        ),
     )
     regions_scanned: int = Field(
         default=1,
@@ -320,6 +324,8 @@ class GroupedInventoryResponse(BaseModel):
     services: List[ServiceGroup] = Field(default_factory=list)
     hidden_default_count: int = Field(
         default=0,
-        description="Number of default AWS resources hidden from the response when include_default=False",
+        description=(
+            "Number of default AWS resources hidden from the response "
+            "when include_default=False"
+        ),
     )
-

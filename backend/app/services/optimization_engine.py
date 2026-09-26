@@ -4,6 +4,7 @@ OptimizationEngine — deterministic rule-based optimization analysis.
 Builds on ``ResourceIntelligenceService`` for EC2/EBS/RDS/Lambda intelligence
 and queries inventory directly for all other resource types.
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -69,7 +70,8 @@ _INTELLIGENCE_RULES = (
 )
 
 # Inventory-only rules: resource_type → rule instance(s)
-# Each rule must implement evaluate_inventory(account_id, aws_account_id, resource_id, region, status, metadata)
+# Each rule must implement evaluate_inventory(account_id, aws_account_id, resource_id, region,
+# status, metadata)
 _EIP_RULE = EIPUnassociatedRule()
 _NAT_RULE = NatLowUtilizationRule()
 _ELB_RULE = ELBLowUtilizationRule()
@@ -125,24 +127,25 @@ class OptimizationEngine:
         rule_id: Optional[str] = None,
     ) -> OptimizationFindingsResponse:
         account = await resolve_metrics_account(
-            self.intelligence.accounts_repo, user_id, account_id,
+            self.intelligence.accounts_repo,
+            user_id,
+            account_id,
         )
 
         findings: List[OptimizationFinding] = []
 
         # --- Intelligence-based rules (EC2, EBS, RDS, Lambda, DynamoDB) ---
-        _intelligence_resource_types = frozenset({
-            ResourceType.EC2_INSTANCE.value,
-            ResourceType.EBS_VOLUME.value,
-            ResourceType.RDS_INSTANCE.value,
-            ResourceType.RDS_CLUSTER.value,
-            ResourceType.LAMBDA_FUNCTION.value,
-            ResourceType.DYNAMODB_TABLE.value,
-        })
-        run_intelligence = (
-            resource_type is None
-            or resource_type in _intelligence_resource_types
+        _intelligence_resource_types = frozenset(
+            {
+                ResourceType.EC2_INSTANCE.value,
+                ResourceType.EBS_VOLUME.value,
+                ResourceType.RDS_INSTANCE.value,
+                ResourceType.RDS_CLUSTER.value,
+                ResourceType.LAMBDA_FUNCTION.value,
+                ResourceType.DYNAMODB_TABLE.value,
+            }
         )
+        run_intelligence = resource_type is None or resource_type in _intelligence_resource_types
         if run_intelligence:
             intel = await self.intelligence.get_resources(
                 user_id,
@@ -302,9 +305,7 @@ class OptimizationEngine:
                     region=region,
                 )
             except Exception as exc:
-                logger.warning(
-                    "[optimization] inventory query failed for %s: %s", rt, exc
-                )
+                logger.warning("[optimization] inventory query failed for %s: %s", rt, exc)
                 continue
 
             for resource in resources:

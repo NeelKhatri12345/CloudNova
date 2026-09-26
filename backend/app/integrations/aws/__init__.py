@@ -1,6 +1,7 @@
 """
 AWS integrations package - centralized AWS services with STS AssumeRole.
 """
+
 from app.integrations.aws.client_factory import AWSClientFactory
 from app.integrations.aws.config import (
     AWSAssumeRoleConfig,
@@ -26,7 +27,7 @@ __all__ = [
     "AWSClientFactory",
     # Configuration
     "AWSSessionConfig",
-    "AWSAssumeRoleConfig", 
+    "AWSAssumeRoleConfig",
     "AWSRetryConfig",
     "AWSTimeoutConfig",
     # Services

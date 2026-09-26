@@ -1,6 +1,7 @@
 """
 Database enum types.
 """
+
 import enum
 
 

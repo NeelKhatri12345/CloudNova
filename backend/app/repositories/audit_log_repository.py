@@ -1,6 +1,7 @@
 """
 AuditLog repository.
 """
+
 from typing import List, Optional
 
 from sqlalchemy import select
@@ -40,7 +41,8 @@ class AuditLogRepository(AsyncBaseRepository[AuditLog]):
         skip: int = 0,
         limit: int = 100,
     ) -> List[AuditLog]:
-        """Return audit logs whose target_id belongs to one of the given approval-request account IDs.
+        """Return audit logs whose target_id belongs to one of the given
+        approval-request account IDs.
 
         We join on approval_requests so we only surface records owned by the current user.
         This prevents information leakage across user boundaries.

@@ -1,6 +1,7 @@
 """
 Cost record ORM model.
 """
+
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Dict, Optional

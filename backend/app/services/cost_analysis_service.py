@@ -13,6 +13,7 @@ Non-goals
 * Does NOT persist cost data.
 * Does NOT expose HTTP endpoints directly.
 """
+
 from __future__ import annotations
 
 from datetime import date, timedelta

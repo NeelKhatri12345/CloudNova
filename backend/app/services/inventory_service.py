@@ -2,6 +2,7 @@
 Inventory service – collects AWS resources, persists them into cloud_resources,
 and returns grouped views.
 """
+
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -23,7 +24,6 @@ from app.schemas.inventory import (
     RESOURCE_TYPE_SERVICE_MAP,
     CloudResourceRead,
     GroupedInventoryResponse,
-    InventoryItemRead,
     InventoryResource,
     InventoryResponse,
     InventorySyncResponse,
@@ -160,6 +160,7 @@ class InventoryService:
 
         # Prune stale resources for each collected type
         from app.integrations.aws.collectors import GLOBAL_COLLECTORS
+
         global_types = {cls.resource_type.value for cls in GLOBAL_COLLECTORS}
 
         deleted = 0
@@ -174,7 +175,8 @@ class InventoryService:
             else:
                 regions_to_prune = result.successful_regions_by_type.get(rtype, [])
                 if not regions_to_prune:
-                    # If we didn't successfully scan any regions for this regional type, do not prune
+                    # If we didn't successfully scan any regions for this regional type, do
+                    # not prune
                     continue
 
             removed = await self.cloud_resource_repo.delete_stale(
@@ -221,15 +223,16 @@ class InventoryService:
         resource_type.
 
         `scope` controls resource classification filtering:
-          - 'user' (default): returns user-created resources, excludes AWS default/system constructs.
-          - 'default': returns ONLY AWS default/system constructs (default VPCs, default subnets, default security groups).
+          - 'user' (default): user-created resources; excludes AWS default/system constructs.
+          - 'default': ONLY AWS default/system constructs (default VPCs, subnets, security groups).
           - 'all': returns both user and default resources.
         """
         if scope == "user" and include_default:
             scope = "all"
 
         accounts = await self.aws_accounts_repo.list_by_user_id(
-            user.id, active_only=True,
+            user.id,
+            active_only=True,
         )
         if not accounts:
             return GroupedInventoryResponse(total=0, services=[], hidden_default_count=0)
@@ -277,17 +280,18 @@ class InventoryService:
             hidden_default_count=hidden_default_count,
         )
 
-
     # ==================================================================
     # Internal helpers
     # ==================================================================
+
     async def _get_verified_account(
         self,
         user_id: int,
         account_id: int,
     ) -> AWSAccount:
         account = await self.aws_accounts_repo.get_by_id_for_user(
-            account_id, user_id,
+            account_id,
+            user_id,
         )
         if account is None or not account.is_active:
             raise HTTPException(

@@ -4,6 +4,7 @@ S3 lifecycle opportunity rule.
 Only fires when inventory metadata explicitly indicates missing lifecycle
 configuration. Never infers access patterns or storage classes.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, Optional

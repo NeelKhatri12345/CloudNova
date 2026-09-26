@@ -4,6 +4,7 @@ ECR (Elastic Container Registry) repository collector.
 Collects repository metadata and image counts via ecr:DescribeRepositories
 and ecr:ListImages.  Image-level size requires ecr:DescribeImages (optional).
 """
+
 from __future__ import annotations
 
 from typing import List
@@ -82,9 +83,7 @@ class ECRCollector(BaseCollector):
     # AWS allows up to 100 per batch; we honour this limit while paginating.
     _DESCRIBE_IMAGES_BATCH_SIZE = 100
 
-    def _get_image_summary(
-        self, client, repo_name: str
-    ) -> tuple[int, int, str | None]:
+    def _get_image_summary(self, client, repo_name: str) -> tuple[int, int, str | None]:
         """Return (total_images, untagged_count, oldest_pushed_at_iso).
 
         Uses paginated DescribeImages to examine all images, not just the first
@@ -105,14 +104,10 @@ class ECRCollector(BaseCollector):
             oldest = self._get_oldest_image_date(client, repo_name, images)
             return total, untagged, oldest
         except Exception as exc:
-            logger.debug(
-                "ECR image listing failed for %s (non-fatal): %s", repo_name, exc
-            )
+            logger.debug("ECR image listing failed for %s (non-fatal): %s", repo_name, exc)
             return 0, 0, None
 
-    def _get_oldest_image_date(
-        self, client, repo_name: str, image_ids: list
-    ) -> str | None:
+    def _get_oldest_image_date(self, client, repo_name: str, image_ids: list) -> str | None:
         """Paginate DescribeImages in batches of _DESCRIBE_IMAGES_BATCH_SIZE.
 
         Examines all image IDs so the returned date is the true oldest across

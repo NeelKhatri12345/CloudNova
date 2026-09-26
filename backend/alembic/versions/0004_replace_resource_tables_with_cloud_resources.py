@@ -14,6 +14,7 @@ This migration:
 Revision ID: 0004
 Revises: 0003
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -96,24 +97,28 @@ def upgrade() -> None:
     # Step 4 – Back-fill aws_account_id from the aws_accounts table
     # ------------------------------------------------------------------
     bind = op.get_bind()
-    bind.execute(sa.text(
-        """
+    bind.execute(
+        sa.text(
+            """
         UPDATE cloud_resources cr
         SET aws_account_id = a.aws_account_id
         FROM aws_accounts a
         WHERE a.id = cr.aws_account_db_id
         """
-    ))
+        )
+    )
 
     # ------------------------------------------------------------------
     # Step 5 – Back-fill service from resource_type (split on ':')
     # ------------------------------------------------------------------
-    bind.execute(sa.text(
-        """
+    bind.execute(
+        sa.text(
+            """
         UPDATE cloud_resources
         SET service = SPLIT_PART(resource_type, ':', 1)
         """
-    ))
+        )
+    )
 
     # ------------------------------------------------------------------
     # Step 6 – Tighten NOT NULL constraints on the back-filled columns
@@ -237,7 +242,12 @@ def downgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_ec2_resources_aws_account_db_id", "ec2_resources", ["aws_account_db_id"])
-    op.create_index("uq_ec2_account_instance", "ec2_resources", ["aws_account_db_id", "instance_id"], unique=True)
+    op.create_index(
+        "uq_ec2_account_instance",
+        "ec2_resources",
+        ["aws_account_db_id", "instance_id"],
+        unique=True,
+    )
 
     # RDS
     op.create_table(
@@ -265,7 +275,12 @@ def downgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_rds_resources_aws_account_db_id", "rds_resources", ["aws_account_db_id"])
-    op.create_index("uq_rds_account_instance", "rds_resources", ["aws_account_db_id", "db_instance_id"], unique=True)
+    op.create_index(
+        "uq_rds_account_instance",
+        "rds_resources",
+        ["aws_account_db_id", "db_instance_id"],
+        unique=True,
+    )
 
     # S3
     op.create_table(
@@ -281,7 +296,9 @@ def downgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_s3_buckets_aws_account_db_id", "s3_buckets", ["aws_account_db_id"])
-    op.create_index("uq_s3_account_bucket", "s3_buckets", ["aws_account_db_id", "bucket_name"], unique=True)
+    op.create_index(
+        "uq_s3_account_bucket", "s3_buckets", ["aws_account_db_id", "bucket_name"], unique=True
+    )
 
     # Lambda
     op.create_table(
@@ -304,8 +321,15 @@ def downgrade() -> None:
         _fk_constraint(),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index("ix_lambda_resources_aws_account_db_id", "lambda_resources", ["aws_account_db_id"])
-    op.create_index("uq_lambda_account_function", "lambda_resources", ["aws_account_db_id", "function_name"], unique=True)
+    op.create_index(
+        "ix_lambda_resources_aws_account_db_id", "lambda_resources", ["aws_account_db_id"]
+    )
+    op.create_index(
+        "uq_lambda_account_function",
+        "lambda_resources",
+        ["aws_account_db_id", "function_name"],
+        unique=True,
+    )
 
     # EBS
     op.create_table(
@@ -332,7 +356,9 @@ def downgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_ebs_volumes_aws_account_db_id", "ebs_volumes", ["aws_account_db_id"])
-    op.create_index("uq_ebs_account_volume", "ebs_volumes", ["aws_account_db_id", "volume_id"], unique=True)
+    op.create_index(
+        "uq_ebs_account_volume", "ebs_volumes", ["aws_account_db_id", "volume_id"], unique=True
+    )
 
     # ------------------------------------------------------------------
     # Revert cloud_resources → inventory_items
@@ -358,6 +384,11 @@ def downgrade() -> None:
     op.rename_table("cloud_resources", "inventory_items")
 
     # Re-create old indexes on inventory_items
-    op.create_index(_OLD_UQ_IDX, "inventory_items", ["aws_account_db_id", "resource_id", "resource_type"], unique=True)
+    op.create_index(
+        _OLD_UQ_IDX,
+        "inventory_items",
+        ["aws_account_db_id", "resource_id", "resource_type"],
+        unique=True,
+    )
     op.create_index(_OLD_TYPE_IDX, "inventory_items", ["resource_type"])
     op.create_index(_OLD_ACCT_IDX, "inventory_items", ["aws_account_db_id"])

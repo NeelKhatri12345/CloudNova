@@ -18,11 +18,11 @@ Non-goals
 * Does NOT expose HTTP endpoints.
 * Does NOT perform any IAM / account validation beyond ownership checks.
 """
+
 from __future__ import annotations
 
 import math
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 from typing import List, Tuple
 
 from fastapi import HTTPException, status
@@ -92,9 +92,7 @@ class CostSyncService:
         # ------------------------------------------------------------------
         # 1. Resolve & verify the account
         # ------------------------------------------------------------------
-        account = await self.accounts_repo.get_by_id_for_user(
-            request.account_id, user_id
-        )
+        account = await self.accounts_repo.get_by_id_for_user(request.account_id, user_id)
         if account is None or not account.is_active:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -140,10 +138,7 @@ class CostSyncService:
         # ------------------------------------------------------------------
         # 4. Convert DTOs → row dicts
         # ------------------------------------------------------------------
-        rows = [
-            self._record_to_row(account.id, rec)
-            for rec in report.records
-        ]
+        rows = [self._record_to_row(account.id, rec) for rec in report.records]
 
         # ------------------------------------------------------------------
         # 5. Batch upsert inside a single transaction
@@ -160,8 +155,7 @@ class CostSyncService:
         # ------------------------------------------------------------------
         synced_at = datetime.now(timezone.utc)
         logger.info(
-            "[cost-sync] done account=%s | total=%d imported=%d "
-            "updated=%d skipped=%d",
+            "[cost-sync] done account=%s | total=%d imported=%d " "updated=%d skipped=%d",
             account.aws_account_id,
             len(rows),
             imported,

@@ -9,6 +9,7 @@ Each concrete executor:
   - MUST NOT call any AWS mutation API when dry_run=True (or configuration disabled)
   - returns a fully-populated ExecutionResult on both success and failure
 """
+
 from __future__ import annotations
 
 import abc

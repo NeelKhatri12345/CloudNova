@@ -4,6 +4,7 @@ Optimization finding schemas — deterministic rule engine output.
 Findings are suitable for future persistence via the existing
 ``Recommendation`` ORM (``recommendation_type`` maps to ``rule_id``).
 """
+
 from __future__ import annotations
 
 from datetime import date, datetime

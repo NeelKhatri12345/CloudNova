@@ -1,6 +1,7 @@
 """
 AWS Certificate Manager (ACM) certificate collector.
 """
+
 from typing import List
 
 from app.core.logging import get_logger
@@ -42,7 +43,9 @@ class ACMCollector(BaseCollector):
                         tags=tags,
                         extra={
                             "domain_name": domain,
-                            "subject_alternative_names": cert.get("SubjectAlternativeNameSummaries", []),
+                            "subject_alternative_names": cert.get(
+                                "SubjectAlternativeNameSummaries", []
+                            ),
                             "type": cert.get("Type"),
                             "renewal_eligibility": cert.get("RenewalEligibility"),
                             "key_algorithm": cert.get("KeyAlgorithm"),

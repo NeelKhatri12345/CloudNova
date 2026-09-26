@@ -1,4 +1,5 @@
 """Unit tests for LambdaMetricsService."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -92,7 +93,11 @@ class TestGetFunctionMetrics:
             new=AsyncMock(return_value=_raw_lambda_metrics()),
         ):
             result = await service.get_function_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _FUNCTION_NAME, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _FUNCTION_NAME,
+                _START,
+                _END,
             )
 
         assert result.resource_type == ResourceType.LAMBDA_FUNCTION.value
@@ -114,7 +119,11 @@ class TestGetFunctionMetrics:
 
         with pytest.raises(HTTPException) as exc_info:
             await service.get_function_metrics(
-                _USER_ID, _ACCOUNT_DB_ID, _FUNCTION_NAME, _START, _END,
+                _USER_ID,
+                _ACCOUNT_DB_ID,
+                _FUNCTION_NAME,
+                _START,
+                _END,
             )
 
         assert exc_info.value.status_code == 404
@@ -133,7 +142,11 @@ class TestGetFunctionMetrics:
         ):
             with pytest.raises(HTTPException) as exc_info:
                 await service.get_function_metrics(
-                    _USER_ID, _ACCOUNT_DB_ID, _FUNCTION_NAME, _START, _END,
+                    _USER_ID,
+                    _ACCOUNT_DB_ID,
+                    _FUNCTION_NAME,
+                    _START,
+                    _END,
                 )
 
         assert exc_info.value.status_code == 502

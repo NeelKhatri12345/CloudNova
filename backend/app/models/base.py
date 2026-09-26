@@ -1,6 +1,7 @@
 """
 Shared model mixins and base columns.
 """
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, func

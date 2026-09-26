@@ -1,7 +1,8 @@
 """
 CloudResource repository — persistence for the unified cloud resource table.
 """
-from typing import Dict, List, Optional
+
+from typing import List, Optional
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +48,7 @@ class CloudResourceRepository(AsyncBaseRepository[CloudResource]):
         return count
 
     async def get_existing_keys(self, aws_account_db_id: int) -> set[tuple[str, str]]:
-        """Fetch all existing (resource_id, resource_type) tuples for an account in a single query."""
+        """Fetch all existing (resource_id, resource_type) tuples for an account."""
         stmt = select(CloudResource.resource_id, CloudResource.resource_type).where(
             CloudResource.aws_account_db_id == aws_account_db_id
         )
@@ -60,10 +61,10 @@ class CloudResourceRepository(AsyncBaseRepository[CloudResource]):
         """
         if not items:
             return 0
-            
+
         from sqlalchemy.dialects.postgresql import insert
         from sqlalchemy import func
-        
+
         stmt = insert(CloudResource).values(items)
         update_cols = {
             "aws_account_id": stmt.excluded.aws_account_id,
@@ -174,7 +175,7 @@ class CloudResourceRepository(AsyncBaseRepository[CloudResource]):
             )
         if regions:
             stmt = stmt.where(CloudResource.region.in_(regions))
-            
+
         result = await self.session.execute(stmt)
         if auto_commit:
             await self.session.commit()

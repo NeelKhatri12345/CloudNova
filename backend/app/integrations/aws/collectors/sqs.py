@@ -5,6 +5,7 @@ list_queues returns URLs; get_queue_attributes fetches details.
 Tags require list_queue_tags.  Queues have no lifecycle status — existing
 queues are considered "active".
 """
+
 from datetime import datetime, timezone
 from typing import List
 
@@ -42,9 +43,7 @@ class SQSQueueCollector(BaseCollector):
             for page in paginator.paginate():
                 queue_urls.extend(page.get("QueueUrls", []))
 
-            logger.info(
-                "SQS list_queues returned %d queue(s) in %s", len(queue_urls), region
-            )
+            logger.info("SQS list_queues returned %d queue(s) in %s", len(queue_urls), region)
 
             for url in queue_urls:
                 try:
@@ -74,9 +73,7 @@ class SQSQueueCollector(BaseCollector):
                             created_at=created_at,
                             extra={
                                 "fifo": attrs.get("FifoQueue") == "true",
-                                "messages_available": attrs.get(
-                                    "ApproximateNumberOfMessages"
-                                ),
+                                "messages_available": attrs.get("ApproximateNumberOfMessages"),
                                 "messages_in_flight": attrs.get(
                                     "ApproximateNumberOfMessagesNotVisible"
                                 ),
@@ -86,9 +83,7 @@ class SQSQueueCollector(BaseCollector):
                         )
                     )
                 except Exception as exc:
-                    logger.error(
-                        "SQS queue %s failed in %s: %s", url, region, exc
-                    )
+                    logger.error("SQS queue %s failed in %s: %s", url, region, exc)
 
         except Exception as exc:
             logger.error("SQS collector failed in %s: %s", region, exc)
@@ -98,9 +93,7 @@ class SQSQueueCollector(BaseCollector):
     @staticmethod
     def _get_queue_attrs(client, url: str) -> dict:
         try:
-            resp = client.get_queue_attributes(
-                QueueUrl=url, AttributeNames=_ATTR_NAMES
-            )
+            resp = client.get_queue_attributes(QueueUrl=url, AttributeNames=_ATTR_NAMES)
             return resp.get("Attributes", {})
         except Exception:
             return {}

@@ -9,6 +9,7 @@ the service schema) so OpenAPI generates self-contained, readable models.
 The :class:`CostSyncResponse` schema lives in :mod:`app.schemas.cost_sync`
 and is re-exported here for a single import surface.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -25,7 +26,7 @@ from app.schemas.cost_analytics import (
     TrendDataPoint,
 )
 from app.schemas.cost_explorer import DailyServiceCostRecord
-from app.schemas.cost_sync import CostSyncResponse as CostSyncResponse  # re-export
+from app.schemas.cost_sync import CostSyncResponse  # noqa: F401  # re-export
 
 
 # ---------------------------------------------------------------------------
@@ -40,9 +41,7 @@ class DailyCostAnalysisResponse(BaseModel):
     start_date: date = Field(description="Inclusive start date of the window.")
     end_date: date = Field(description="Inclusive end date of the window.")
     currency: str = Field(default="USD", description="ISO-4217 currency code.")
-    total_cost: Decimal = Field(
-        description="Sum of all charges in the requested window."
-    )
+    total_cost: Decimal = Field(description="Sum of all charges in the requested window.")
     records: List[DailyServiceCostRecord] = Field(
         default_factory=list,
         description="Normalized daily rows: date, service, amount, currency.",
@@ -82,9 +81,7 @@ class ServiceCostAnalysisResponse(BaseModel):
     start_date: date = Field(description="Inclusive start date of the window.")
     end_date: date = Field(description="Inclusive end date of the window.")
     currency: str = Field(default="USD", description="ISO-4217 currency code.")
-    total_cost: Decimal = Field(
-        description="Sum of all charges in the requested window."
-    )
+    total_cost: Decimal = Field(description="Sum of all charges in the requested window.")
     services: List[RankedEntry] = Field(
         default_factory=list,
         description="AWS services ordered by spend descending.",
@@ -123,9 +120,7 @@ class CostSummaryResponse(BaseModel):
     start_date: date = Field(description="Inclusive start date of the window.")
     end_date: date = Field(description="Inclusive end date of the window.")
     currency: str = Field(default="USD", description="ISO-4217 currency code.")
-    total_spend: Decimal = Field(
-        description="Sum of all charges in the requested window."
-    )
+    total_spend: Decimal = Field(description="Sum of all charges in the requested window.")
     daily_spend: List[SpendDataPoint] = Field(
         default_factory=list,
         description="Per-day totals (DAILY granularity records only).",
@@ -143,9 +138,7 @@ class CostSummaryResponse(BaseModel):
                 "end_date": "2026-07-31",
                 "currency": "USD",
                 "total_spend": "1234.56",
-                "daily_spend": [
-                    {"date": "2026-07-01", "amount": "40.00", "currency": "USD"}
-                ],
+                "daily_spend": [{"date": "2026-07-01", "amount": "40.00", "currency": "USD"}],
                 "monthly_spend": [
                     {"year": 2026, "month": 7, "amount": "1234.56", "currency": "USD"}
                 ],
@@ -214,9 +207,7 @@ class CostServicesResponse(BaseModel):
     start_date: date
     end_date: date
     currency: str = Field(default="USD")
-    total_spend: Decimal = Field(
-        description="Window total used to compute percentage shares."
-    )
+    total_spend: Decimal = Field(description="Window total used to compute percentage shares.")
     top_services: List[RankedEntry] = Field(
         default_factory=list,
         description="Services ordered by spend descending.",
@@ -255,9 +246,7 @@ class CostRegionsResponse(BaseModel):
     start_date: date
     end_date: date
     currency: str = Field(default="USD")
-    total_spend: Decimal = Field(
-        description="Window total used to compute percentage shares."
-    )
+    total_spend: Decimal = Field(description="Window total used to compute percentage shares.")
     top_regions: List[RankedEntry] = Field(
         default_factory=list,
         description="Regions ordered by spend descending.",

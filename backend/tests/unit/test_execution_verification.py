@@ -1,9 +1,9 @@
 """
 Tests for post-execution verification (ExecutionVerificationService).
 """
+
 from __future__ import annotations
 
-from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -74,11 +74,7 @@ class TestEc2Verification:
         states = iter(["stopping", "stopped"])
 
         def describe_instances(**_kwargs):
-            return {
-                "Reservations": [
-                    {"Instances": [{"State": {"Name": next(states, "stopped")}}]}
-                ]
-            }
+            return {"Reservations": [{"Instances": [{"State": {"Name": next(states, "stopped")}}]}]}
 
         mock_ec2.describe_instances.side_effect = describe_instances
 
@@ -194,10 +190,12 @@ class TestEbsUnattachedVerification:
             ),
             patch(
                 "app.services.execution.verification._poll_until",
-                new=AsyncMock(side_effect=[
-                    (True, "completed", "success"),
-                    (True, "gone", "success"),
-                ]),
+                new=AsyncMock(
+                    side_effect=[
+                        (True, "completed", "success"),
+                        (True, "gone", "success"),
+                    ]
+                ),
             ),
         ):
             result = await verifier.verify(
@@ -228,10 +226,12 @@ class TestEbsUnattachedVerification:
             ),
             patch(
                 "app.services.execution.verification._poll_until",
-                new=AsyncMock(side_effect=[
-                    (True, "completed", "success"),
-                    (False, "deleting", "timeout"),
-                ]),
+                new=AsyncMock(
+                    side_effect=[
+                        (True, "completed", "success"),
+                        (False, "deleting", "timeout"),
+                    ]
+                ),
             ),
         ):
             result = await verifier.verify(
@@ -302,10 +302,12 @@ class TestEbsUnattachedVerification:
             ),
             patch(
                 "app.services.execution.verification._poll_until",
-                new=AsyncMock(side_effect=[
-                    (True, "completed", "success"),
-                    (True, "gone", "success"),
-                ]),
+                new=AsyncMock(
+                    side_effect=[
+                        (True, "completed", "success"),
+                        (True, "gone", "success"),
+                    ]
+                ),
             ),
         ):
             result = await verifier.verify(
@@ -675,7 +677,9 @@ class TestVerificationGuards:
     @pytest.mark.asyncio
     @patch("app.services.execution.verification.ExecutionVerificationService")
     async def test_execution_service_marks_failed_on_verification_failure(
-        self, mock_ver_cls, mock_session,
+        self,
+        mock_ver_cls,
+        mock_session,
     ):
         from app.services.execution.service import ExecutionService
         from app.services.execution.validation import ValidationResult

@@ -1,6 +1,7 @@
 """
 Example protected API routes (require authentication).
 """
+
 from fastapi import APIRouter
 
 from app.core.auth_deps import ActiveUserDep

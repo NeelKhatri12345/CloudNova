@@ -9,6 +9,7 @@ Changes:
 Revision ID: 0005
 Revises: 0004
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa

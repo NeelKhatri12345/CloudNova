@@ -1,6 +1,7 @@
 """
 ApprovalRequest repository.
 """
+
 from typing import List, Optional
 
 from sqlalchemy import select
@@ -21,11 +22,7 @@ class ApprovalRequestRepository(AsyncBaseRepository[ApprovalRequest]):
         Prevents two concurrent transactions from both reading ``status=pending``
         and both proceeding to approve/reject the same request.
         """
-        stmt = (
-            select(ApprovalRequest)
-            .where(ApprovalRequest.id == entity_id)
-            .with_for_update()
-        )
+        stmt = select(ApprovalRequest).where(ApprovalRequest.id == entity_id).with_for_update()
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -75,11 +72,13 @@ class ApprovalRequestRepository(AsyncBaseRepository[ApprovalRequest]):
             ApprovalRequest.aws_account_id == aws_account_id,
             ApprovalRequest.resource_id == resource_id,
             ApprovalRequest.rule_id == rule_id,
-            ApprovalRequest.status.in_([
-                ApprovalStatus.PENDING,
-                ApprovalStatus.APPROVED,
-                ApprovalStatus.EXECUTING,
-            ]),
+            ApprovalRequest.status.in_(
+                [
+                    ApprovalStatus.PENDING,
+                    ApprovalStatus.APPROVED,
+                    ApprovalStatus.EXECUTING,
+                ]
+            ),
         )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()

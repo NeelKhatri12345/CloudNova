@@ -1,6 +1,7 @@
 """
 AWS account request/response schemas.
 """
+
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -14,7 +15,7 @@ class AWSAccountConnect(BaseModel):
         max_length=2048,
         pattern=r"^arn:aws:iam::\d{12}:role/.+$",
         description="IAM role ARN to assume for account access",
-        examples=["arn:aws:iam::123456789012:role/CloudNovaRole"]
+        examples=["arn:aws:iam::123456789012:role/CloudNovaRole"],
     )
     region: str = Field(
         min_length=1,
@@ -22,7 +23,7 @@ class AWSAccountConnect(BaseModel):
         pattern=r"^[a-z0-9-]+$",
         default="us-east-1",
         description="Default AWS region for the account",
-        examples=["us-east-1", "eu-west-1", "ap-southeast-1"]
+        examples=["us-east-1", "eu-west-1", "ap-southeast-1"],
     )
 
 

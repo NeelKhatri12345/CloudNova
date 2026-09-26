@@ -1,4 +1,5 @@
 """Optimization rule analyzers."""
+
 # ── EC2 ──────────────────────────────────────────────────────────────────────
 from app.services.optimization.rules.ec2_idle import Ec2IdleRule
 from app.services.optimization.rules.ec2_stopped_ebs import Ec2StoppedWithEbsRule
