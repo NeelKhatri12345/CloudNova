@@ -43,7 +43,10 @@ const ResourcesPage: React.FC = () => {
   const [syncStage, setSyncStage] = useState('Syncing AWS inventory…')
   const itemsPerPage = 15
 
-  const connectedAccounts = accountsData?.accounts ?? []
+  const connectedAccounts = useMemo(
+    () => accountsData?.accounts ?? [],
+    [accountsData?.accounts],
+  )
 
   React.useEffect(() => {
     if (connectedAccounts.length === 0) {
@@ -407,7 +410,8 @@ const ResourcesPage: React.FC = () => {
                       >
                         {item.name || 'Unnamed'}
                       </p>
-                      {(item.metadata?.is_default || item.metadata?.is_aws_managed) && (
+                      {(item.metadata?.is_default === true ||
+                        item.metadata?.is_aws_managed === true) && (
                         <Badge variant="neutral">Default</Badge>
                       )}
                     </div>

@@ -11,14 +11,14 @@ interface UseApiState<T> {
   error: string | null
 }
 
-interface UseApiReturn<T> extends UseApiState<T> {
-  execute: (...args: any[]) => Promise<void>
+interface UseApiReturn<T, Args extends unknown[]> extends UseApiState<T> {
+  execute: (...args: Args) => Promise<void>
   reset: () => void
 }
 
-export default function useApi<T>(
-  apiFunction: (...args: any[]) => Promise<T>
-): UseApiReturn<T> {
+export default function useApi<T, Args extends unknown[] = unknown[]>(
+  apiFunction: (...args: Args) => Promise<T>
+): UseApiReturn<T, Args> {
   const [state, setState] = useState<UseApiState<T>>({
     data: null,
     loading: false,
@@ -26,7 +26,7 @@ export default function useApi<T>(
   })
 
   const execute = useCallback(
-    async (...args: any[]) => {
+    async (...args: Args) => {
       setState({ data: null, loading: true, error: null })
       try {
         const result = await apiFunction(...args)

@@ -71,7 +71,10 @@ function matchesScope(r: ResourceIntelligenceRecord, scope: ResourceScope): bool
 
 const IntelligencePage: React.FC = () => {
   const { data: accountsData } = useAwsAccounts()
-  const connectedAccounts = accountsData?.accounts ?? []
+  const connectedAccounts = useMemo(
+    () => accountsData?.accounts ?? [],
+    [accountsData?.accounts],
+  )
 
   const [selectedAccountId, setSelectedAccountId] = useState<number>(0)
   const [resourceScope, setResourceScope] = useState<ResourceScope>('user')
@@ -93,7 +96,10 @@ const IntelligencePage: React.FC = () => {
     accountId: selectedAccountId,
   })
 
-  const allRecords = data?.resources ?? []
+  const allRecords = useMemo(
+    () => data?.resources ?? [],
+    [data?.resources],
+  )
 
   const filterOptions = useMemo(() => {
     const services = new Set<string>()

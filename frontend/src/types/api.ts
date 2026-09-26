@@ -166,8 +166,8 @@ export interface CloudResourceRead {
   name: string | null
   status: string | null
   arn: string | null
-  tags: Record<string, any>
-  metadata: Record<string, any>
+  tags: Record<string, string>
+  metadata: Record<string, unknown>
   discovered_at: string
   updated_at: string
 }
@@ -396,10 +396,10 @@ export interface ApprovalRequestResponse {
   region: string
   estimated_savings: number | null
   currency: string
-  evidence: Record<string, any>
+  evidence: Record<string, unknown>
   status: ApprovalStatus
   rejection_reason: string | null
-  execution_result: Record<string, any> | null
+  execution_result: Record<string, unknown> | null
   approved_at: string | null
   rejected_at: string | null
   requester?: UserMinResponse
@@ -419,7 +419,7 @@ export interface AuditLogResponse {
   action: AuditAction
   target_type: string
   target_id: number | null
-  details: Record<string, any>
+  details: Record<string, unknown>
   user?: UserMinResponse
 }
 

@@ -969,7 +969,10 @@ type TabId = 'findings' | 'requests' | 'history'
 
 const RecommendationsPage: React.FC = () => {
   const { data: accountsData } = useAwsAccounts()
-  const connectedAccounts = accountsData?.accounts ?? []
+  const connectedAccounts = useMemo(
+    () => accountsData?.accounts ?? [],
+    [accountsData?.accounts],
+  )
 
   const [selectedAccountId, setSelectedAccountId] = useState<number>(0)
   const [activeTab, setActiveTab] = useState<TabId>('findings')
@@ -1038,8 +1041,14 @@ const RecommendationsPage: React.FC = () => {
   const approveMutation = useApproveRequest()
   const rejectMutation = useRejectRequest()
 
-  const allFindings = findingsData?.findings ?? []
-  const approvalsList = approvalsData?.requests ?? []
+  const allFindings = useMemo(
+    () => findingsData?.findings ?? [],
+    [findingsData?.findings],
+  )
+  const approvalsList = useMemo(
+    () => approvalsData?.requests ?? [],
+    [approvalsData?.requests],
+  )
   const auditLogs = auditData?.logs ?? []
 
   const savingsByApprovalId = useMemo(() => {

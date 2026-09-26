@@ -9,8 +9,13 @@ import type {
 export const APPROVALS_KEY = 'approvals'
 export const AUDIT_LOGS_KEY = 'audit-logs'
 
+type ApprovalsListParams = {
+  account_id: number
+  status?: ApprovalStatus
+}
+
 export function useApprovals(accountId: number, status?: ApprovalStatus) {
-  const params: Record<string, any> = { account_id: accountId }
+  const params: ApprovalsListParams = { account_id: accountId }
   if (status) params.status = status
 
   return useQuery<ApprovalRequestListResponse, Error>({
@@ -38,7 +43,7 @@ export function useCreateApprovalRequest() {
       region: string
       estimated_savings: number | null
       currency: string
-      evidence: Record<string, any>
+      evidence: Record<string, unknown>
     }
   >({
     mutationFn: (body) => apiClient.post<ApprovalRequestResponse>('/api/v1/approvals', body),

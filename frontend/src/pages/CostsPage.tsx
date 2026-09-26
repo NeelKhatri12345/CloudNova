@@ -32,7 +32,10 @@ const CostsPage: React.FC = () => {
   const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null)
 
   const { data: accountsData } = useAwsAccounts()
-  const connectedAccounts = accountsData?.accounts ?? []
+  const connectedAccounts = useMemo(
+    () => accountsData?.accounts ?? [],
+    [accountsData?.accounts],
+  )
 
   useEffect(() => {
     if (connectedAccounts.length === 0) {
